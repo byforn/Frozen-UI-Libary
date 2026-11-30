@@ -44,7 +44,7 @@ by Nebula Softworks
 
 ]]
 
-local Release = "Luna UI Library v2.1.1 | Release 7.6"
+local Release = "Luna UI Library v2.1.2 | Release 7.7"
 
 local Luna = { 
 	Folder = "Luna", 
@@ -60,6 +60,11 @@ local ThemePalettes = {
     Emerald  = {Background = Color3.fromRGB(16, 25, 23), Surface = Color3.fromRGB(25, 41, 36), Primary = Color3.fromRGB(74, 190, 145), Text = Color3.fromRGB(239, 255, 248), Muted = Color3.fromRGB(143, 177, 163)},
     Solar    = {Background = Color3.fromRGB(29, 24, 17), Surface = Color3.fromRGB(48, 37, 24), Primary = Color3.fromRGB(240, 174, 75), Text = Color3.fromRGB(255, 249, 235), Muted = Color3.fromRGB(190, 164, 125)},
     Nord     = {Background = Color3.fromRGB(36, 42, 55), Surface = Color3.fromRGB(46, 55, 72), Primary = Color3.fromRGB(136, 192, 208), Text = Color3.fromRGB(236, 239, 244), Muted = Color3.fromRGB(163, 174, 190)},
+    Obsidian = {Background = Color3.fromRGB(8, 9, 12), Surface = Color3.fromRGB(20, 22, 28), Primary = Color3.fromRGB(170, 178, 194), Text = Color3.fromRGB(248, 249, 252), Muted = Color3.fromRGB(137, 143, 155)},
+    Ocean    = {Background = Color3.fromRGB(9, 22, 35), Surface = Color3.fromRGB(16, 39, 58), Primary = Color3.fromRGB(47, 160, 207), Text = Color3.fromRGB(235, 248, 255), Muted = Color3.fromRGB(137, 174, 195)},
+    Violet   = {Background = Color3.fromRGB(22, 15, 36), Surface = Color3.fromRGB(39, 26, 61), Primary = Color3.fromRGB(155, 112, 230), Text = Color3.fromRGB(248, 242, 255), Muted = Color3.fromRGB(177, 157, 204)},
+    Rose     = {Background = Color3.fromRGB(34, 18, 27), Surface = Color3.fromRGB(55, 29, 43), Primary = Color3.fromRGB(230, 113, 159), Text = Color3.fromRGB(255, 242, 248), Muted = Color3.fromRGB(195, 153, 172)},
+    Mono     = {Background = Color3.fromRGB(17, 17, 17), Surface = Color3.fromRGB(34, 34, 34), Primary = Color3.fromRGB(205, 205, 205), Text = Color3.fromRGB(250, 250, 250), Muted = Color3.fromRGB(155, 155, 155)},
 }
 Luna.CurrentTheme = "Midnight"
 Luna.Themes = ThemePalettes
@@ -136,13 +141,116 @@ local function applyThemeToObject(object, palette)
     elseif role == "Text" and isText then object.TextColor3 = palette.Text
     elseif role == "Muted" and isText then object.TextColor3 = palette.Muted end
 end
+local function getThemeGradient(palette)
+    local primary = palette.Primary
+    local deep = palette.Surface:Lerp(palette.Background, 0.35)
+    local bright = primary:Lerp(palette.Text, 0.12)
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0, deep),
+        ColorSequenceKeypoint.new(0.52, primary),
+        ColorSequenceKeypoint.new(1, bright)
+    })
+end
+
+local function applyFullTheme(root, palette, gradient)
+    if not root then return end
+    local function style(object)
+        if not object or not object:IsA("GuiObject") then return end
+        local isText = object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox")
+        local role = object:GetAttribute("ThemeRole")
+        if object:IsA("TextLabel") or object:IsA("TextBox") then
+            object.TextColor3 = (role == "Muted") and palette.Muted or palette.Text
+        elseif object:IsA("TextButton") then
+            object.BackgroundColor3 = palette.Primary
+            object.TextColor3 = palette.Text
+        elseif object:IsA("Frame") then
+            if role == "Background" or object.Name == "Main" then
+                object.BackgroundColor3 = palette.Background
+            else
+                object.BackgroundColor3 = palette.Surface
+            end
+        end
+        if object:IsA("GuiObject") then
+            local stroke = object:FindFirstChildOfClass("UIStroke")
+            if stroke then stroke.Color = palette.Primary end
+            if object:IsA("Frame") or object:IsA("TextButton") then
+                local grad = object:FindFirstChild("LunaThemeGradient")
+                if not grad then
+                    grad = Instance.new("UIGradient")
+                    grad.Name = "LunaThemeGradient"
+                    grad.Rotation = 18
+                    grad.Parent = object
+                end
+                grad.Color = gradient
+                grad.Enabled = object.BackgroundTransparency < 1
+            end
+        end
+    end
+    style(root)
+    for _, object in ipairs(root:GetDescendants()) do style(object) end
+end
+
 function Luna:SetTheme(themeName)
     local palette = ThemePalettes[themeName]
     if not palette then return false, "Unknown theme: " .. tostring(themeName) end
     self.CurrentTheme = themeName
     self.ActivePalette = palette
+    self.ThemeGradient = getThemeGradient(palette)
+    if self._themeRoot then applyFullTheme(self._themeRoot, palette, self.ThemeGradient) end
+    if self._themeRemote then self._themeRemote.Value = not self._themeRemote.Value end
+    return true
+end
+
+function Luna:SetGradientTheme(color1, color2, color3)
+    assert(typeof(color1) == "Color3" and typeof(color2) == "Color3" and typeof(color3) == "Color3",
+        "SetGradientTheme expects three Color3 values")
+    self.ThemeGradient = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, color1),
+        ColorSequenceKeypoint.new(0.5, color2),
+        ColorSequenceKeypoint.new(1, color3)
+    })
     if self._themeRoot then
-        for _, object in ipairs(self._themeRoot:GetDescendants()) do applyThemeToObject(object, palette) end
+        local palette = self.ActivePalette or ThemePalettes[self.CurrentTheme]
+        applyFullTheme(self._themeRoot, palette, self.ThemeGradient)
+    end
+    return true
+end
+
+function Luna:GetDeviceProfile()
+    local inputService = game:GetService("UserInputService")
+    local platform = "Unknown"
+    pcall(function() platform = tostring(inputService:GetPlatform()) end)
+    local mobile = inputService.TouchEnabled and not inputService.KeyboardEnabled
+    local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+    return {
+        Device = mobile and "Mobile" or "Desktop",
+        Platform = platform,
+        TouchEnabled = inputService.TouchEnabled,
+        KeyboardEnabled = inputService.KeyboardEnabled,
+        GamepadEnabled = inputService.GamepadEnabled,
+        Viewport = viewport
+    }
+end
+
+function Luna:SetUIScale(scale)
+    scale = math.clamp(tonumber(scale) or 1, 0.75, 1.35)
+    if not self._themeRoot then return false, "Create a window before setting UI scale" end
+    local scaleRoot = self._windowRoot or self._themeRoot
+    local scaler = scaleRoot:FindFirstChild("LunaUIScale")
+    if not scaler then
+        scaler = Instance.new("UIScale")
+        scaler.Name = "LunaUIScale"
+        scaler.Parent = scaleRoot
+    end
+    scaler.Scale = scale
+    return true
+end
+
+function Luna:SetCornerRadius(radius)
+    radius = math.clamp(tonumber(radius) or 10, 0, 24)
+    if not self._themeRoot then return false, "Create a window before setting corner radius" end
+    for _, object in ipairs(self._themeRoot:GetDescendants()) do
+        if object:IsA("UICorner") then object.CornerRadius = UDim.new(0, radius) end
     end
     return true
 end
@@ -438,6 +546,7 @@ local IconModule = {
 		["arrow_right_alt"] = "http://www.roblox.com/asset/?id=6022668890";
 		["delete"] = "http://www.roblox.com/asset/?id=6022668885";
 		["nightlight_round"] = "http://www.roblox.com/asset/?id=6031084743";
+        ["moon"] = "http://www.roblox.com/asset/?id=6031084743";
 		["batch_prediction"] = "http://www.roblox.com/asset/?id=6022860334";
 		["shopping_cart"] = "http://www.roblox.com/asset/?id=6031265976";
 		["login"] = "http://www.roblox.com/asset/?id=6031082527";
@@ -2814,9 +2923,10 @@ function Luna:CreateWindow(WindowSettings)
 		HideTabNames = false,
         CreditsPopup = true,
         SkipCredits = false,
-        CreditsText = "All credits to zkay, Most assets are from him I just updated add bunch of cool stuff. If he has issues he can contact 5p2v for me to take down.",
+        CreditsText = "Original credits: @zkayreal, Hunter, JustHey, Throit, Wally, Sirius, Luna Executor, Latte Softworks, qweery and contributors. Updated features and maintenance by @trustmyfunds.",
         Theme = "Midnight",
-        OpenButtonText = "Open Interface",
+        OpenButtonText = "Time",
+        DeveloperCredit = "@trustmyfunds (Updated Features)",
 
 		ConfigSettings = {},
 
@@ -2911,62 +3021,133 @@ function Luna:CreateWindow(WindowSettings)
 
 	LunaUI.Enabled = true
 
-    -- Credits acknowledgement is shown before the normal loader. Set SkipCredits=true to bypass.
+    -- Luna-branded update credits popup, styled with the active Luna palette.
     if WindowSettings.CreditsPopup and not WindowSettings.SkipCredits then
+        local palette = ThemePalettes[WindowSettings.Theme] or ThemePalettes.Midnight
         local overlay = Instance.new("Frame")
         overlay.Name = "LunaCreditsOverlay"
         overlay.Size = UDim2.fromScale(1, 1)
-        overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        overlay.BackgroundTransparency = 0.28
+        overlay.BackgroundColor3 = Color3.fromRGB(5, 7, 12)
+        overlay.BackgroundTransparency = 0.22
         overlay.BorderSizePixel = 0
         overlay.ZIndex = 90000
         overlay.Parent = LunaUI
+
         local card = Instance.new("Frame")
-        card.Name = "CreditsCard"
+        card.Name = "LunaCreditsCard"
         card.AnchorPoint = Vector2.new(0.5, 0.5)
         card.Position = UDim2.fromScale(0.5, 0.5)
-        card.Size = UDim2.fromOffset(390, 205)
-        card.BackgroundColor3 = Color3.fromRGB(27, 30, 40)
+        card.Size = UDim2.new(0.88, 0, 0, 300)
+        card.BackgroundColor3 = palette.Surface
         card.BorderSizePixel = 0
         card.ZIndex = 90001
         card.Parent = overlay
-        Instance.new("UICorner", card).CornerRadius = UDim.new(0, 12)
+        Instance.new("UICorner", card).CornerRadius = UDim.new(0, 16)
+        local cardStroke = Instance.new("UIStroke")
+        cardStroke.Color = palette.Primary
+        cardStroke.Transparency = 0.25
+        cardStroke.Thickness = 1.2
+        cardStroke.Parent = card
+        local cardGradient = Instance.new("UIGradient")
+        cardGradient.Name = "LunaThemeGradient"
+        cardGradient.Color = getThemeGradient(palette)
+        cardGradient.Rotation = 22
+        cardGradient.Parent = card
+
+        local accent = Instance.new("Frame")
+        accent.Name = "AccentBar"
+        accent.Size = UDim2.new(1, 0, 0, 5)
+        accent.BackgroundColor3 = palette.Primary
+        accent.BorderSizePixel = 0
+        accent.ZIndex = 90002
+        accent.Parent = card
+        local accentGradient = Instance.new("UIGradient")
+        accentGradient.Color = getThemeGradient(palette)
+        accentGradient.Parent = accent
+        Instance.new("UICorner", accent).CornerRadius = UDim.new(0, 16)
+
         local title = Instance.new("TextLabel")
         title.BackgroundTransparency = 1
-        title.Position = UDim2.fromOffset(18, 12)
-        title.Size = UDim2.new(1, -36, 0, 30)
+        title.Position = UDim2.fromOffset(20, 20)
+        title.Size = UDim2.new(1, -40, 0, 28)
         title.Font = Enum.Font.GothamBold
-        title.Text = "Luna Interface Suite • Credits"
-        title.TextColor3 = Color3.fromRGB(245, 247, 255)
+        title.Text = "LUNA  /  UPDATE CREDITS"
+        title.TextColor3 = palette.Text
         title.TextSize = 17
         title.TextXAlignment = Enum.TextXAlignment.Left
         title.ZIndex = 90002
         title.Parent = card
+
+        local subtitle = Instance.new("TextLabel")
+        subtitle.BackgroundTransparency = 1
+        subtitle.Position = UDim2.fromOffset(20, 51)
+        subtitle.Size = UDim2.new(1, -40, 0, 20)
+        subtitle.Font = Enum.Font.GothamMedium
+        subtitle.Text = Release .. "  •  Luna Interface Suite"
+        subtitle.TextColor3 = palette.Muted
+        subtitle.TextSize = 11
+        subtitle.TextXAlignment = Enum.TextXAlignment.Left
+        subtitle.ZIndex = 90002
+        subtitle.Parent = card
+
+        local updateNotes = Instance.new("TextLabel")
+        updateNotes.BackgroundTransparency = 1
+        updateNotes.Position = UDim2.fromOffset(20, 82)
+        updateNotes.Size = UDim2.new(1, -40, 0, 58)
+        updateNotes.Font = Enum.Font.Gotham
+        updateNotes.Text = "New: moon icon support, full-interface gradient themes, extra palettes, UI scale and corner controls. Bug fixes and compatibility testing are still in progress."
+        updateNotes.TextColor3 = palette.Text
+        updateNotes.TextTransparency = 0.08
+        updateNotes.TextSize = 12
+        updateNotes.TextWrapped = true
+        updateNotes.TextXAlignment = Enum.TextXAlignment.Left
+        updateNotes.TextYAlignment = Enum.TextYAlignment.Top
+        updateNotes.ZIndex = 90002
+        updateNotes.Parent = card
+
         local body = Instance.new("TextLabel")
         body.BackgroundTransparency = 1
-        body.Position = UDim2.fromOffset(18, 50)
-        body.Size = UDim2.new(1, -36, 0, 95)
+        body.Position = UDim2.fromOffset(20, 148)
+        body.Size = UDim2.new(1, -40, 0, 58)
         body.Font = Enum.Font.Gotham
         body.Text = WindowSettings.CreditsText
-        body.TextColor3 = Color3.fromRGB(194, 199, 212)
-        body.TextSize = 13
+        body.TextColor3 = palette.Muted
+        body.TextSize = 10
         body.TextWrapped = true
+        body.TextXAlignment = Enum.TextXAlignment.Left
         body.TextYAlignment = Enum.TextYAlignment.Top
         body.ZIndex = 90002
         body.Parent = card
+
+        local developer = Instance.new("TextLabel")
+        developer.BackgroundTransparency = 1
+        developer.Position = UDim2.fromOffset(20, 218)
+        developer.Size = UDim2.new(1, -40, 0, 22)
+        developer.Font = Enum.Font.GothamBold
+        developer.Text = WindowSettings.DeveloperCredit
+        developer.TextColor3 = palette.Primary
+        developer.TextSize = 12
+        developer.TextXAlignment = Enum.TextXAlignment.Left
+        developer.ZIndex = 90002
+        developer.Parent = card
+
         local agree = Instance.new("TextButton")
-        agree.Name = "Agree"
+        agree.Name = "Continue"
         agree.AnchorPoint = Vector2.new(1, 1)
-        agree.Position = UDim2.new(1, -18, 1, -14)
-        agree.Size = UDim2.fromOffset(112, 34)
-        agree.BackgroundColor3 = Color3.fromRGB(117, 164, 206)
-        agree.Text = "Agree"
-        agree.TextColor3 = Color3.fromRGB(15, 20, 28)
+        agree.Position = UDim2.new(1, -20, 1, -18)
+        agree.Size = UDim2.fromOffset(118, 36)
+        agree.BackgroundColor3 = palette.Primary
+        agree.Text = "Continue"
+        agree.TextColor3 = palette.Text
         agree.Font = Enum.Font.GothamBold
         agree.TextSize = 13
         agree.ZIndex = 90002
         agree.Parent = card
-        Instance.new("UICorner", agree).CornerRadius = UDim.new(0, 8)
+        Instance.new("UICorner", agree).CornerRadius = UDim.new(0, 9)
+        local buttonGradient = Instance.new("UIGradient")
+        buttonGradient.Color = getThemeGradient(palette)
+        buttonGradient.Parent = agree
+
         local accepted = false
         agree.Activated:Connect(function() accepted = true end)
         repeat task.wait() until accepted or not overlay.Parent
@@ -7469,8 +7650,7 @@ function Luna:CreateWindow(WindowSettings)
 			c1cp:Set({
 				Callback = function(Value)
 					if c2cp and c3cp then
-						Luna.ThemeGradient = ColorSequence.new{ColorSequenceKeypoint.new(0.00, Value or Color3.fromRGB(255,255,255)), ColorSequenceKeypoint.new(0.50, c2cp.Color or Color3.fromRGB(255,255,255)), ColorSequenceKeypoint.new(1.00, c3cp.Color or Color3.fromRGB(255,255,255))}
-						LunaUI.ThemeRemote.Value = not LunaUI.ThemeRemote.Value
+						Luna:SetGradientTheme(Value or Color3.fromRGB(255,255,255), c2cp.Color or Color3.fromRGB(255,255,255), c3cp.Color or Color3.fromRGB(255,255,255))
 					end
 				end
 			})
@@ -7478,8 +7658,7 @@ function Luna:CreateWindow(WindowSettings)
 			c2cp:Set({
 				Callback = function(Value)
 					if c1cp and c3cp then
-						Luna.ThemeGradient = ColorSequence.new{ColorSequenceKeypoint.new(0.00, c1cp.Color or Color3.fromRGB(255,255,255)), ColorSequenceKeypoint.new(0.50, Value or Color3.fromRGB(255,255,255)), ColorSequenceKeypoint.new(1.00, c3cp.Color or Color3.fromRGB(255,255,255))}
-						LunaUI.ThemeRemote.Value = not LunaUI.ThemeRemote.Value
+						Luna:SetGradientTheme(c1cp.Color or Color3.fromRGB(255,255,255), Value or Color3.fromRGB(255,255,255), c3cp.Color or Color3.fromRGB(255,255,255))
 					end
 				end
 			})
@@ -7487,11 +7666,20 @@ function Luna:CreateWindow(WindowSettings)
 			c3cp:Set({
 				Callback = function(Valuex)
 					if c2cp and c1cp then
-						Luna.ThemeGradient = ColorSequence.new{ColorSequenceKeypoint.new(0.00, c1cp.Color or Color3.fromRGB(255,255,255)), ColorSequenceKeypoint.new(0.50, c2cp.Color or Color3.fromRGB(255,255,255)), ColorSequenceKeypoint.new(1.00, Valuex or Color3.fromRGB(255,255,255))}
-						LunaUI.ThemeRemote.Value = not LunaUI.ThemeRemote.Value
+						Luna:SetGradientTheme(c1cp.Color or Color3.fromRGB(255,255,255), c2cp.Color or Color3.fromRGB(255,255,255), Valuex or Color3.fromRGB(255,255,255))
 					end
 				end
 			})
+
+            Tab:CreateSection("Luna Themes")
+            for themeName in pairs(ThemePalettes) do
+                Tab:CreateButton({
+                    Name = "Apply " .. tostring(themeName),
+                    Callback = function()
+                        Luna:SetTheme(themeName)
+                    end,
+                })
+            end
 
 			Tab:CreateSection("Preset Gradients")
 
@@ -7505,6 +7693,31 @@ function Luna:CreateWindow(WindowSettings)
 					end,
 				})
 			end
+
+            Tab:CreateSection("Interface Customization")
+            Tab:CreateSlider({
+                Name = "UI Scale (%)",
+                Range = {75, 135},
+                Increment = 5,
+                CurrentValue = 100,
+                Callback = function(value)
+                    Luna:SetUIScale(value / 100)
+                end,
+            })
+            Tab:CreateSlider({
+                Name = "Corner Radius",
+                Range = {0, 24},
+                Increment = 2,
+                CurrentValue = 10,
+                Callback = function(value)
+                    Luna:SetCornerRadius(value)
+                end,
+            })
+            local profile = Luna:GetDeviceProfile()
+            Tab:CreateLabel({
+                Text = "Detected: " .. profile.Device .. " • " .. profile.Platform,
+                Style = 2
+            })
 
 		end
 
@@ -7767,9 +7980,13 @@ function Luna:CreateWindow(WindowSettings)
     end
 
     local function refreshOriginalOpenButtonText()
-        local label = "Open Interface • " .. Luna.Clock:GetTime()
+        local label = Luna.Clock:GetTime() .. " ☾"
         if originalTextObject then
-            pcall(function() originalTextObject.Text = label end)
+            pcall(function()
+                originalTextObject.Text = label
+                originalTextObject.TextScaled = true
+                originalTextObject.TextTruncate = Enum.TextTruncate.AtEnd
+            end)
         elseif originalInteract then
             pcall(function() originalInteract.Text = label end)
         end
@@ -7779,10 +7996,36 @@ function Luna:CreateWindow(WindowSettings)
     task.spawn(function()
         while originalOpenButton and originalOpenButton.Parent do
             refreshOriginalOpenButtonText()
-            task.wait(0.25)
+            task.wait(1)
         end
     end)
     Luna.FloatingButton = originalOpenButton
+
+    -- Apply themes to the entire window and to controls added after window creation.
+    Luna._themeRoot = LunaUI
+    Luna._windowRoot = Main
+    Luna._themeRemote = LunaUI:FindFirstChild("ThemeRemote")
+    Luna.ActivePalette = ThemePalettes[WindowSettings.Theme] or ThemePalettes.Midnight
+    Luna.CurrentTheme = ThemePalettes[WindowSettings.Theme] and WindowSettings.Theme or "Midnight"
+    Luna.ThemeGradient = getThemeGradient(Luna.ActivePalette)
+    applyFullTheme(Main, Luna.ActivePalette, Luna.ThemeGradient)
+    if Luna._themeAddedConnection then Luna._themeAddedConnection:Disconnect() end
+    Luna._themeAddedConnection = LunaUI.DescendantAdded:Connect(function(object)
+        task.defer(function()
+            if object and object.Parent and Luna.ActivePalette then
+                applyFullTheme(object, Luna.ActivePalette, Luna.ThemeGradient)
+            end
+        end)
+    end)
+
+    Luna.DeviceProfile = Luna:GetDeviceProfile()
+    if Luna.DeviceProfile.Device == "Mobile" then
+        pcall(function()
+            Main.Size = UDim2.new(0.94, 0, 0.82, 0)
+            Main.Position = UDim2.fromScale(0.5, 0.5)
+            Main.AnchorPoint = Vector2.new(0.5, 0.5)
+        end)
+    end
 
 	return Window
 end
@@ -7863,6 +8106,14 @@ end
 function Luna:CreateDropdown(tab, settings)
     assert(type(tab) == "table" and type(tab.CreateDropdown) == "function", "A Luna tab/section is required")
     return tab:CreateDropdown(settings or {})
+end
+
+function Luna:GetThemes()
+    return self:GetThemeNames()
+end
+
+function Luna:SetThemeByName(name)
+    return self:SetTheme(name)
 end
 
 function Luna:Destroy()
