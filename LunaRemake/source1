@@ -44,8 +44,71 @@ by Nebula Softworks
 
 ]]
 
-local Release = "Luna UI Library v2.1.8 | Release 9.1"
--- Optional usage: Luna:CreateWindow({LunaV2Enabled = true, starlogo = true})
+local Release = "Luna UI Library v2.1.9 | Release 9.2"
+--[[
+LUNA API QUICK GUIDE (for scripts and AI coding assistants)
+
+Window:
+  local Window = Luna:CreateWindow({Name="Hub", Subtitle="", LogoID="6031097225",
+      LoadingEnabled=true, CreditsPopup=true, SkipCredits=false,
+      LunaV2Enabled=false, starlogo=false, NewUI=false, BlurSize=0})
+  local Tab = Window:CreateTab({Name="Main", Icon="home", ImageSource="Material", ShowTitle=true})
+  local Home = Window:CreateHomeTab({ ... })
+  local Section = Tab:CreateSection("General")
+
+Elements:
+  Tab:CreateButton({Name="Run", Description="", Confirm=false, ConfirmTitle="Confirm Action",
+      ConfirmText="Are you sure?", Cooldown=0, LoadingText="Working...", Enabled=true,
+      Callback=function() end})
+  -- Button object methods: :Set({...}), :SetEnabled(bool), :SetVisible(bool), :SetText(string), :Destroy()
+  Section:CreateToggle({Name="Enabled", CurrentValue=false, Callback=function(value) end}, "EnabledFlag")
+  Section:CreateSlider({Name="Amount", Range={0,100}, Increment=1, CurrentValue=50, Callback=function(value) end}, "AmountFlag")
+  Section:CreateInput({Name="Text", PlaceholderText="...", Callback=function(value) end}, "TextFlag")
+  Section:CreateDropdown({Name="Mode", Options={"A","B"}, CurrentOption={"A"}, MultipleOptions=false, Callback=function(value) end}, "ModeFlag")
+  Section:CreateColorPicker({Name="Accent", Color=Color3.fromRGB(117,164,206), Callback=function(color) end}, "ColorFlag")
+  Section:CreateLabel({Text="Info", Style=1})
+  Section:CreateParagraph({Title="Title", Text="Body"})
+  Section:CreateDivider()
+  Section:CreateBind({Name="Toggle UI", CurrentBind="K", Callback=function(key) end}, "BindFlag")
+
+Themes:
+  The library starts in Legacy mode with the original Nightlight (Neo) accent gradient.
+  Legacy presets never recolor the full interface. Current themes are optional full-UI
+  palettes. All theme controls are placed at the bottom of the built-in Settings tab.
+  Luna:SetTheme("Midnight")                 -- Current theme; full interface palette
+  Luna:SetLegacyTheme("Nightlight (Neo)")   -- Legacy accent gradient only
+  Luna:SetThemeMode("Current")              -- restore last Current theme
+  Luna:SetThemeMode("Legacy")               -- use selected Legacy gradient
+  Luna:SetGradientTheme(color1, color2, color3)
+
+Settings / layout:
+  Luna:SetUIScale(1.0)                       -- accepts 0.75 through 1.35
+  Luna:SetCornerRadius(10)                   -- accepts 0 through 24 pixels
+  Luna:SetBlurSize(8)                        -- accepts 0 through 24; 0 disables blur
+  Luna:SetLunaV2Enabled(true/false)           -- optional game-info bar
+  Luna:SetNewUIEnabled(true/false)            -- horizontal top tab navigation
+  starlogo=true opts into the custom GitHub logo; default is false.
+
+Popups:
+  local popup = Luna:CreatePopUp({Title="Confirm", Subtitle="Optional",
+      Body="Message", Footer="Optional footer", CloseOnOutside=false,
+      Buttons={{Name="Confirm", Callback=function(p) p:Close() end},
+               {Name="Cancel", Action="Close"}}})
+  Maximum four buttons. Popup object supports :Close() and :Destroy().
+  Luna:Notification({Title="Saved", Content="Done", Icon="check", Duration=3})
+
+Configs:
+  Luna:SaveConfig("profile")
+  Luna:LoadConfig("profile")
+  Luna:RefreshConfigList()
+
+Notes: use callbacks for actions; do not assume executor-only filesystem/network APIs
+exist in Roblox Studio. Validate optional methods and wrap environment-specific calls
+in pcall. This guide describes the library API and does not promise executor compatibility.
+]]
+
+
+-- Optional usage: Luna:CreateWindow({LunaV2Enabled = true, starlogo = true, NewUI = false})
 
 local Luna = { 
 	Folder = "Luna", 
@@ -54,7 +117,7 @@ local Luna = {
 }
 
 
--- Luna 2.1.8: restores original legacy accent-gradient behavior, optional V2 layout, unified popup typography, and opt-in GitHub watermark.
+-- Luna 2.1.9: layout/offset fixes, managed blur, reusable popups, NewUI navigation, and theme-state restoration.
 local ThemePalettes = {
     -- Default restores Luna’s original blue/teal/pink visual identity.
     Default  = {Background = Color3.fromRGB(24, 26, 35), Surface = Color3.fromRGB(35, 38, 49), Primary = Color3.fromRGB(117, 164, 206), Text = Color3.fromRGB(245, 247, 255), Muted = Color3.fromRGB(150, 158, 176)},
@@ -256,7 +319,7 @@ local function fireThemeRemote()
     end
 end
 
-Luna.ThemeMode = "Current"
+Luna.ThemeMode = "Legacy"
 Luna.CurrentTheme = "Default"
 Luna.LastCurrentTheme = "Default"
 Luna.CurrentLegacyTheme = "Nightlight (Neo)"
@@ -270,6 +333,15 @@ function Luna:SetLegacyTheme(themeName)
     self.ActivePalette = ThemePalettes.Default
     if self._baseThemeSnapshot then
         restoreBaseTheme(self._baseThemeSnapshot)
+    end
+    -- Remove full-interface gradient overlays left by Current themes. Legacy mode
+    -- must only drive the library's original ThemeRemote accent listeners.
+    local themeRoot = self._windowRoot or self._themeRoot
+    if themeRoot then
+        for _, object in ipairs(themeRoot:GetDescendants()) do
+            local fullGradient = object:FindFirstChild("LunaThemeGradient")
+            if fullGradient and fullGradient:IsA("UIGradient") then fullGradient:Destroy() end
+        end
     end
     self.ThemeGradient = ColorSequence.new({
         ColorSequenceKeypoint.new(0, colors[1]),
@@ -289,7 +361,12 @@ function Luna:SetTheme(themeName)
     self.ActivePalette = palette
     self.ThemeGradient = getThemeGradient(palette)
     if self._themeRoot then
-        applyFullTheme(self._windowRoot or self._themeRoot, palette, self.ThemeGradient)
+        local themeRoot = self._windowRoot or self._themeRoot
+        for _, object in ipairs(themeRoot:GetDescendants()) do
+            local oldGradient = object:FindFirstChild("LunaThemeGradient")
+            if oldGradient and oldGradient:IsA("UIGradient") then oldGradient:Destroy() end
+        end
+        applyFullTheme(themeRoot, palette, self.ThemeGradient)
     end
     fireThemeRemote()
     return true
@@ -343,13 +420,18 @@ function Luna:SetUIScale(scale)
     scale = math.clamp(tonumber(scale) or 1, 0.75, 1.35)
     if not self._themeRoot then return false, "Create a window before setting UI scale" end
     local scaleRoot = self._windowRoot or self._themeRoot
-    local scaler = scaleRoot:FindFirstChild("LunaUIScale")
-    if not scaler then
-        scaler = Instance.new("UIScale")
-        scaler.Name = "LunaUIScale"
-        scaler.Parent = scaleRoot
+    local function applyScale(root, name)
+        if not root then return end
+        local scaler = root:FindFirstChild(name)
+        if not scaler then
+            scaler = Instance.new("UIScale")
+            scaler.Name = name
+            scaler.Parent = root
+        end
+        scaler.Scale = scale
     end
-    scaler.Scale = scale
+    applyScale(scaleRoot, "LunaUIScale")
+    applyScale(self._shadowRoot, "LunaShadowScale")
     return true
 end
 
@@ -2024,214 +2106,33 @@ local function IsInputMatchingBind(input, currentBind)
 end
 
 
-local function BlurModule(Frame)
-	local RunService = game:GetService('RunService')
-	local camera = workspace.CurrentCamera
-	local MTREL = "Glass"
-	local binds = {}
-	local root = Instance.new('Folder', camera)
-	root.Name = 'LunaBlur'
-
-	local gTokenMH = 99999999
-	local gToken = math.random(1, gTokenMH)
-
-	local DepthOfField = Instance.new('DepthOfFieldEffect', game:GetService('Lighting'))
-	DepthOfField.FarIntensity = 0
-	DepthOfField.FocusDistance = 51.6
-	DepthOfField.InFocusRadius = 50
-	DepthOfField.NearIntensity = 6
-	DepthOfField.Name = "DPT_"..gToken
-
-	local frame = Instance.new('Frame')
-	frame.Parent = Frame
-	frame.Size = UDim2.new(0.95, 0, 0.95, 0)
-	frame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.BackgroundTransparency = 1
-
-	local GenUid; do -- Generate unique names for RenderStepped bindings
-		local id = 0
-		function GenUid()
-			id = id + 1
-			return 'neon::'..tostring(id)
-		end
-	end
-
-	do
-		local function IsNotNaN(x)
-			return x == x
-		end
-		local continue = IsNotNaN(camera:ScreenPointToRay(0,0).Origin.x)
-		while not continue do
-			RunService.RenderStepped:wait()
-			continue = IsNotNaN(camera:ScreenPointToRay(0,0).Origin.x)
-		end
-	end
-
-	local DrawQuad; do
-
-		local acos, max, pi, sqrt = math.acos, math.max, math.pi, math.sqrt
-		local sz = 0.22
-		local function DrawTriangle(v1, v2, v3, p0, p1) -- I think Stravant wrote this function
-
-			local s1 = (v1 - v2).magnitude
-			local s2 = (v2 - v3).magnitude
-			local s3 = (v3 - v1).magnitude
-			local smax = max(s1, s2, s3)
-			local A, B, C
-			if s1 == smax then
-				A, B, C = v1, v2, v3
-			elseif s2 == smax then
-				A, B, C = v2, v3, v1
-			elseif s3 == smax then
-				A, B, C = v3, v1, v2
-			end
-
-			local para = ( (B-A).x*(C-A).x + (B-A).y*(C-A).y + (B-A).z*(C-A).z ) / (A-B).magnitude
-			local perp = sqrt((C-A).magnitude^2 - para*para)
-			local dif_para = (A - B).magnitude - para
-
-			local st = CFrame.new(B, A)
-			local za = CFrame.Angles(pi/2,0,0)
-
-			local cf0 = st
-
-			local Top_Look = (cf0 * za).lookVector
-			local Mid_Point = A + CFrame.new(A, B).lookVector * para
-			local Needed_Look = CFrame.new(Mid_Point, C).lookVector
-			local dot = Top_Look.x*Needed_Look.x + Top_Look.y*Needed_Look.y + Top_Look.z*Needed_Look.z
-
-			local ac = CFrame.Angles(0, 0, acos(dot))
-
-			cf0 = cf0 * ac
-			if ((cf0 * za).lookVector - Needed_Look).magnitude > 0.01 then
-				cf0 = cf0 * CFrame.Angles(0, 0, -2*acos(dot))
-			end
-			cf0 = cf0 * CFrame.new(0, perp/2, -(dif_para + para/2))
-
-			local cf1 = st * ac * CFrame.Angles(0, pi, 0)
-			if ((cf1 * za).lookVector - Needed_Look).magnitude > 0.01 then
-				cf1 = cf1 * CFrame.Angles(0, 0, 2*acos(dot))
-			end
-			cf1 = cf1 * CFrame.new(0, perp/2, dif_para/2)
-
-			local function isDestroyed(inst)
-				local ok = pcall(function() inst.Parent = inst.Parent end)
-				return not ok
-			end
-
-			if p0 and isDestroyed(p0) then p0 = nil end
-			if not p0 then
-				p0 = Instance.new('Part')
-				p0.FormFactor = 'Custom'
-				p0.TopSurface = 0
-				p0.BottomSurface = 0
-				p0.Anchored = true
-				p0.CanCollide = false
-				p0.CanQuery = false
-				p0.CanTouch = false
-				p0.CastShadow = false
-				p0.Material = MTREL
-				p0.Size = Vector3.new(sz, sz, sz)
-				local mesh = Instance.new('SpecialMesh', p0)
-				mesh.MeshType = 2
-				mesh.Name = 'WedgeMesh'
-			elseif not p0:FindFirstChild('WedgeMesh') then
-				local mesh = Instance.new('SpecialMesh', p0)
-				mesh.MeshType = 2
-				mesh.Name = 'WedgeMesh'
-			end
-			p0.WedgeMesh.Scale = Vector3.new(0, perp/sz, para/sz)
-			p0.CFrame = cf0
-
-			if p1 and isDestroyed(p1) then p1 = nil end
-			if not p1 then
-				p1 = p0:clone()
-			elseif not p1:FindFirstChild('WedgeMesh') then
-				local mesh = Instance.new('SpecialMesh', p1)
-				mesh.MeshType = 2
-				mesh.Name = 'WedgeMesh'
-			end
-			p1.WedgeMesh.Scale = Vector3.new(0, perp/sz, dif_para/sz)
-			p1.CFrame = cf1
-
-			return p0, p1
-		end
-
-		function DrawQuad(v1, v2, v3, v4, parts)
-			parts[1], parts[2] = DrawTriangle(v1, v2, v3, parts[1], parts[2])
-			parts[3], parts[4] = DrawTriangle(v3, v2, v4, parts[3], parts[4])
-		end
-	end
-
-	if binds[frame] then
-		return binds[frame].parts
-	end
-
-	local uid = GenUid()
-	local parts = {}
-	local f = Instance.new('Folder', root)
-	f.Name = frame.Name
-
-	local parents = {}
-	do
-		local function add(child)
-			if child:IsA'GuiObject' then
-				parents[#parents + 1] = child
-				add(child.Parent)
-			end
-		end
-		add(frame)
-	end
-
-	local function UpdateOrientation(fetchProps)
-		local cam = workspace.CurrentCamera
-		if not cam then return end
-		local properties = {
-			Transparency = 0.98;
-			BrickColor = BrickColor.new('Institutional white');
-		}
-		local zIndex = 1 - 0.05*frame.ZIndex
-
-		local tl, br = frame.AbsolutePosition, frame.AbsolutePosition + frame.AbsoluteSize
-		local tr, bl = Vector2.new(br.x, tl.y), Vector2.new(tl.x, br.y)
-		do
-			local rot = 0;
-			for _, v in ipairs(parents) do
-				rot = rot + v.Rotation
-			end
-			if rot ~= 0 and rot%180 ~= 0 then
-				local mid = tl:lerp(br, 0.5)
-				local s, c = math.sin(math.rad(rot)), math.cos(math.rad(rot))
-				local vec = tl
-				tl = Vector2.new(c*(tl.x - mid.x) - s*(tl.y - mid.y), s*(tl.x - mid.x) + c*(tl.y - mid.y)) + mid
-				tr = Vector2.new(c*(tr.x - mid.x) - s*(tr.y - mid.y), s*(tr.x - mid.x) + c*(tr.y - mid.y)) + mid
-				bl = Vector2.new(c*(bl.x - mid.x) - s*(bl.y - mid.y), s*(bl.x - mid.x) + c*(bl.y - mid.y)) + mid
-				br = Vector2.new(c*(br.x - mid.x) - s*(br.y - mid.y), s*(br.x - mid.x) + c*(br.y - mid.y)) + mid
-			end
-		end
-		DrawQuad(
-			cam:ScreenPointToRay(tl.x, tl.y, zIndex).Origin, 
-			cam:ScreenPointToRay(tr.x, tr.y, zIndex).Origin, 
-			cam:ScreenPointToRay(bl.x, bl.y, zIndex).Origin, 
-			cam:ScreenPointToRay(br.x, br.y, zIndex).Origin, 
-			parts
-		)
-		if fetchProps then
-			for _, pt in pairs(parts) do
-				pcall(function() pt.Parent = f end)
-			end
-			for propName, propValue in pairs(properties) do
-				for _, pt in pairs(parts) do
-					pcall(function() pt[propName] = propValue end)
-				end
-			end
-		end
-
-	end
-
-	UpdateOrientation(true)
-	RunService:BindToRenderStep(uid, 2000, UpdateOrientation)
+-- Managed, lightweight blur. The old implementation spawned a DepthOfFieldEffect,
+-- a camera folder, many 3D parts and a permanent RenderStep binding for every call.
+-- One shared BlurEffect avoids leaks and lets users tune it from Settings.
+local Lighting = game:GetService("Lighting")
+local function getLunaBlurEffect()
+    local effect = Lighting:FindFirstChild("LunaManagedBlur")
+    if not effect then
+        effect = Instance.new("BlurEffect")
+        effect.Name = "LunaManagedBlur"
+        effect.Size = 0
+        effect.Parent = Lighting
+    end
+    return effect
+end
+function Luna:SetBlurSize(size)
+    size = math.clamp(tonumber(size) or 0, 0, 24)
+    local effect = getLunaBlurEffect()
+    effect.Size = size
+    self.BlurSize = size
+    return true
+end
+local function BlurModule(_frame)
+    -- Compatibility shim for old internal call sites. Blur is managed globally.
+    if Luna.BlurSize == nil then Luna.BlurSize = 0 end
+    local effect = Lighting:FindFirstChild("LunaManagedBlur")
+    if effect then effect.Size = Luna.BlurSize end
+    return true
 end
 
 local function unpackt(array : table)
@@ -2487,7 +2388,8 @@ local function Draggable(Bar, Window, enableTaptic, tapticOffset)
 				TweenService:Create(Window, TweenInfo.new(0.35, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {Position = newMainPosition}):Play()
 
 				if dragBar then
-					local newDragBarPosition = UDim2.new(FramePos.X.Scale, FramePos.X.Offset + Delta.X, FramePos.Y.Scale, FramePos.Y.Offset + Delta.Y + 240)
+					local dragOffset = tonumber(tapticOffset) or math.max(0, Window.AbsoluteSize.Y - 18)
+                    local newDragBarPosition = UDim2.new(FramePos.X.Scale, FramePos.X.Offset + Delta.X, FramePos.Y.Scale, FramePos.Y.Offset + Delta.Y + dragOffset)
 					dragBar.Position = newDragBarPosition
 				end
 			end
@@ -2652,9 +2554,15 @@ function Luna:CreatePopUp(data)
 	}
 	local textAlignment = alignmentMap[data.Position] or Enum.TextXAlignment.Left
 
-	local popupWidth = 675
-	local popupHeight = 424
-	local padding = 20
+    if type(data.Buttons) ~= "table" then data.Buttons = {} end
+    if #data.Buttons > 4 then
+        warn("[Luna] CreatePopUp supports a maximum of four buttons; extra buttons were ignored.")
+        while #data.Buttons > 4 do table.remove(data.Buttons) end
+    end
+    local viewport = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1280, 720)
+    local popupWidth = math.max(280, math.min(675, viewport.X - 32))
+    local popupHeight = math.max(230, math.min(424, viewport.Y - 32))
+    local padding = math.clamp(math.floor(popupWidth * 0.03), 14, 20)
 
 	-- Dim overlay (full screen, semi-transparent)
 	local Overlay = Instance.new("Frame")
@@ -2735,8 +2643,8 @@ function Luna:CreatePopUp(data)
 	BodyLabel.TextWrapped = true
 	BodyLabel.RichText = true
 	BodyLabel.BackgroundTransparency = 1
-	BodyLabel.Size = UDim2.new(1, -padding * 2, 1, -padding - 65 - 80) -- 65 topbar, 80 buttons
-	BodyLabel.Position = UDim2.new(0, padding, 0, 65)
+    BodyLabel.Size = UDim2.new(1, -padding * 2, 1, -175)
+    BodyLabel.Position = UDim2.new(0, padding, 0, 65)
 	BodyLabel.ZIndex = 100001
 	BodyLabel.TextTransparency = 1
 	BodyLabel.Parent = Container
@@ -2745,15 +2653,16 @@ function Luna:CreatePopUp(data)
 	local btnGap = 10
 	local btnHeight = 38
 	local numButtons = #data.Buttons
-	local numRows = math.ceil(numButtons / 2)
-	local buttonAreaHeight = (numRows * btnHeight) + (math.max(numRows - 1, 0) * btnGap)
+    local numRows = math.ceil(numButtons / 2)
+    local buttonAreaHeight = (numRows * btnHeight) + (math.max(numRows - 1, 0) * btnGap)
+    BodyLabel.Size = UDim2.new(1, -padding * 2, 1, -(105 + buttonAreaHeight + (data.Footer ~= "" and 34 or 0)))
 
 	local ButtonHolder = Instance.new("Frame")
 	ButtonHolder.Name = "Buttons"
 	ButtonHolder.BackgroundTransparency = 1
 	ButtonHolder.Size = UDim2.new(1, -padding * 2, 0, buttonAreaHeight)
 	ButtonHolder.AnchorPoint = Vector2.new(0, 1)
-	ButtonHolder.Position = UDim2.new(0, padding, 1, -padding - (data.Footer ~= "" and 30 or 0))
+    ButtonHolder.Position = UDim2.new(0, padding, 1, -padding - (data.Footer ~= "" and 30 or 0))
 	ButtonHolder.ZIndex = 100001
 	ButtonHolder.Parent = Container
 
@@ -2845,15 +2754,13 @@ function Luna:CreatePopUp(data)
 			TweenService:Create(Btn, TweenInfo.new(0.2, Enum.EasingStyle.Exponential), {BackgroundColor3 = isClose and Color3.fromRGB(38, 36, 46) or Color3.fromRGB(80, 70, 120)}):Play()
 		end)
 
-		Btn.MouseButton1Click:Connect(function()
-			if btnData.Callback then
-				local ok, err = pcall(btnData.Callback, PopUp)
-				if not ok then warn("[Luna Lib] PopUp callback error: " .. tostring(err)) end
-			end
-			if btnData.Action == "Close" then
-				PopUp:Close()
-			end
-		end)
+        Btn.MouseButton1Click:Connect(function()
+            if btnData.Callback then
+                local ok, err = pcall(btnData.Callback, PopUp)
+                if not ok then warn("[Luna Lib] PopUp callback error: " .. tostring(err)) end
+            end
+            if btnData.Action == "Close" and not closed then PopUp:Close() end
+        end)
 	end
 
 	-- Elevate ZIndex of all UI Lib inherited elements so they show over the dim Overlay
@@ -3074,6 +2981,8 @@ function Luna:CreateWindow(WindowSettings)
         DeveloperCredit = "@trustmyfunds (Updated Features)",
         -- Luna V2 is optional and disabled unless explicitly requested.
         LunaV2Enabled = false,
+        NewUI = false,
+        BlurSize = 0,
         starlogo = false, -- set starlogo = true in CreateWindow to show the custom byforn GitHub logo
         WatermarkImage = "https://raw.githubusercontent.com/byforn/keysystemauth/main/IMG_3184.png",
         GameIcon = nil,
@@ -3176,138 +3085,19 @@ function Luna:CreateWindow(WindowSettings)
 
 	LunaUI.Enabled = true
 
-    -- Luna-branded update credits popup, styled with the active Luna palette.
+    -- Credits use the shared CreatePopUp API so every modal shares one design system.
     if WindowSettings.CreditsPopup and not WindowSettings.SkipCredits then
-        local palette = ThemePalettes[WindowSettings.Theme] or ThemePalettes.Default
-        local overlay = Instance.new("Frame")
-        overlay.Name = "LunaCreditsOverlay"
-        overlay.Size = UDim2.fromScale(1, 1)
-        overlay.BackgroundColor3 = Color3.fromRGB(5, 7, 12)
-        overlay.BackgroundTransparency = 0.22
-        overlay.BorderSizePixel = 0
-        overlay.ZIndex = 90000
-        overlay.Parent = LunaUI
-
-        local card = Instance.new("Frame")
-        card.Name = "LunaCreditsCard"
-        card.AnchorPoint = Vector2.new(0.5, 0.5)
-        card.Position = UDim2.fromScale(0.5, 0.5)
-        card.Size = UDim2.new(0.88, 0, 0, 300)
-        card.BackgroundColor3 = palette.Surface
-        card.BorderSizePixel = 0
-        card.ZIndex = 90001
-        card.Parent = overlay
-        Instance.new("UICorner", card).CornerRadius = UDim.new(0, 16)
-        local cardStroke = Instance.new("UIStroke")
-        cardStroke.Color = palette.Primary
-        cardStroke.Transparency = 0.25
-        cardStroke.Thickness = 1.2
-        cardStroke.Parent = card
-        local cardGradient = Instance.new("UIGradient")
-        cardGradient.Name = "LunaThemeGradient"
-        cardGradient.Color = getThemeGradient(palette)
-        cardGradient.Rotation = 22
-        cardGradient.Parent = card
-
-        local accent = Instance.new("Frame")
-        accent.Name = "AccentBar"
-        accent.Size = UDim2.new(1, 0, 0, 5)
-        accent.BackgroundColor3 = palette.Primary
-        accent.BorderSizePixel = 0
-        accent.ZIndex = 90002
-        accent.Parent = card
-        local accentGradient = Instance.new("UIGradient")
-        accentGradient.Color = getThemeGradient(palette)
-        accentGradient.Parent = accent
-        Instance.new("UICorner", accent).CornerRadius = UDim.new(0, 16)
-
-        local title = Instance.new("TextLabel")
-        title.BackgroundTransparency = 1
-        title.Position = UDim2.fromOffset(20, 20)
-        title.Size = UDim2.new(1, -40, 0, 28)
-        title.Font = getLoadingScreenFont()
-        title.Text = "LUNA  /  UPDATE CREDITS"
-        title.TextColor3 = palette.Text
-        title.TextSize = 17
-        title.TextXAlignment = Enum.TextXAlignment.Left
-        title.ZIndex = 90002
-        title.Parent = card
-
-        local subtitle = Instance.new("TextLabel")
-        subtitle.BackgroundTransparency = 1
-        subtitle.Position = UDim2.fromOffset(20, 51)
-        subtitle.Size = UDim2.new(1, -40, 0, 20)
-        subtitle.Font = getLoadingScreenFont()
-        subtitle.Text = Release .. "  •  Luna Interface Suite"
-        subtitle.TextColor3 = palette.Muted
-        subtitle.TextSize = 11
-        subtitle.TextXAlignment = Enum.TextXAlignment.Left
-        subtitle.ZIndex = 90002
-        subtitle.Parent = card
-
-        local updateNotes = Instance.new("TextLabel")
-        updateNotes.BackgroundTransparency = 1
-        updateNotes.Position = UDim2.fromOffset(20, 82)
-        updateNotes.Size = UDim2.new(1, -40, 0, 58)
-        updateNotes.Font = getLoadingScreenFont()
-        updateNotes.Text = "New in 2.1.8: Legacy presets restore Luna’s original accent-gradient behavior. Current Themes can style the full interface. Luna V2 is optional and can be enabled from Settings."
-        updateNotes.TextColor3 = palette.Text
-        updateNotes.TextTransparency = 0.08
-        updateNotes.TextSize = 12
-        updateNotes.TextWrapped = true
-        updateNotes.TextXAlignment = Enum.TextXAlignment.Left
-        updateNotes.TextYAlignment = Enum.TextYAlignment.Top
-        updateNotes.ZIndex = 90002
-        updateNotes.Parent = card
-
-        local body = Instance.new("TextLabel")
-        body.BackgroundTransparency = 1
-        body.Position = UDim2.fromOffset(20, 148)
-        body.Size = UDim2.new(1, -40, 0, 58)
-        body.Font = getLoadingScreenFont()
-        body.Text = WindowSettings.CreditsText
-        body.TextColor3 = palette.Muted
-        body.TextSize = 10
-        body.TextWrapped = true
-        body.TextXAlignment = Enum.TextXAlignment.Left
-        body.TextYAlignment = Enum.TextYAlignment.Top
-        body.ZIndex = 90002
-        body.Parent = card
-
-        local developer = Instance.new("TextLabel")
-        developer.BackgroundTransparency = 1
-        developer.Position = UDim2.fromOffset(20, 218)
-        developer.Size = UDim2.new(1, -40, 0, 22)
-        developer.Font = getLoadingScreenFont()
-        developer.Text = WindowSettings.DeveloperCredit
-        developer.TextColor3 = palette.Primary
-        developer.TextSize = 12
-        developer.TextXAlignment = Enum.TextXAlignment.Left
-        developer.ZIndex = 90002
-        developer.Parent = card
-
-        local agree = Instance.new("TextButton")
-        agree.Name = "Continue"
-        agree.AnchorPoint = Vector2.new(1, 1)
-        agree.Position = UDim2.new(1, -20, 1, -18)
-        agree.Size = UDim2.fromOffset(118, 36)
-        agree.BackgroundColor3 = palette.Primary
-        agree.Text = "Continue"
-        agree.TextColor3 = palette.Text
-        agree.Font = getLoadingScreenFont()
-        agree.TextSize = 13
-        agree.ZIndex = 90002
-        agree.Parent = card
-        applyLoadingPopupStyle(card)
-        Instance.new("UICorner", agree).CornerRadius = UDim.new(0, 9)
-        local buttonGradient = Instance.new("UIGradient")
-        buttonGradient.Color = getThemeGradient(palette)
-        buttonGradient.Parent = agree
-
-        local accepted = false
-        agree.Activated:Connect(function() accepted = true end)
-        repeat task.wait() until accepted or not overlay.Parent
-        if overlay.Parent then overlay:Destroy() end
+        Luna:CreatePopUp({
+            Title = "Luna Interface Suite",
+            Subtitle = Release .. " • Update credits",
+            LogoID = WindowSettings.LogoID,
+            Body = "<b>Update notes</b>\nSettings and layout fixes, improved theme switching, optional NewUI navigation, managed blur controls, and a reusable popup API.\n\n<b>Credits</b>\n" .. tostring(WindowSettings.CreditsText or "") .. "\n\n<b>Developer</b>\n" .. tostring(WindowSettings.DeveloperCredit or ""),
+            Footer = "Thank you for using Luna.",
+            CloseOnOutside = false,
+            Buttons = {
+                {Name = "Continue", Action = "Close"}
+            }
+        })
     end
 
 	BlurModule(Main)
@@ -3701,7 +3491,10 @@ function Luna:CreateWindow(WindowSettings)
 		TabButton.Parent = Navigation.Tabs
 		TabButton.ImageLabel.Image = GetIcon(TabSettings.Icon, TabSettings.ImageSource)
 
-		TabButton.Visible = true
+        TabButton.Visible = true
+        if Luna.NewUIEnabled == true then
+            TabButton.Size = UDim2.new(0, 104, 1, -6)
+        end
 
 		local TabPage = Elements.Template:Clone()
 		TabPage.Name = TabSettings.Name
@@ -3798,9 +3591,15 @@ function Luna:CreateWindow(WindowSettings)
 				TabPage.Position = UDim2.new(0,0,0,28)
 
 				ButtonSettings = Kwargify({
-					Name = "Button",
-					Description = nil,
-					Callback = function()
+                    Name = "Button",
+                    Description = nil,
+                    Confirm = false,
+                    ConfirmTitle = "Confirm Action",
+                    ConfirmText = "Are you sure you want to continue?",
+                    Cooldown = 0,
+                    LoadingText = "Working...",
+                    Enabled = true,
+                    Callback = function()
 
 					end,
 				}, ButtonSettings or {})
@@ -3838,30 +3637,60 @@ function Luna:CreateWindow(WindowSettings)
 					TweenService:Create(Button.Desc, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {TextTransparency = 0}):Play()	
 				end
 
-				Button.Interact["MouseButton1Click"]:Connect(function()
-					local Success,Response = pcall(ButtonSettings.Callback)
-
-					if not Success then
-						TweenService:Create(Button, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {BackgroundTransparency = 0}):Play()
-						TweenService:Create(Button, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {BackgroundColor3 = Color3.fromRGB(85, 0, 0)}):Play()
-						TweenService:Create(Button.UIStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {Transparency = 1}):Play()
-						Button.Title.Text = "Callback Error"
-						print("Luna Interface Suite | "..ButtonSettings.Name.." Callback Error " ..tostring(Response))
-						wait(0.5)
-						Button.Title.Text = ButtonSettings.Name
-						TweenService:Create(Button, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {BackgroundTransparency = 0.5}):Play()
-						TweenService:Create(Button, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {BackgroundColor3 = Color3.fromRGB(32, 30, 38)}):Play()
-						TweenService:Create(Button.UIStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {Transparency = 0.5}):Play()
-					else
-						tween(Button.UIStroke, {Color = Color3.fromRGB(136, 131, 163)})
-						wait(0.2)
-						if ButtonV.Hover then
-							tween(Button.UIStroke, {Color = Color3.fromRGB(87, 84, 104)})
-						else
-							tween(Button.UIStroke, {Color = Color3.fromRGB(64,61,76)})
-						end
-					end
-				end)
+                ButtonV.Enabled = ButtonSettings.Enabled ~= false
+                ButtonV.Busy = false
+                ButtonV.LastActivated = -math.huge
+                local function invokeButton()
+                    if ButtonV.Busy or not ButtonV.Enabled then return end
+                    local cooldown = math.max(0, tonumber(ButtonSettings.Cooldown) or 0)
+                    if os.clock() - ButtonV.LastActivated < cooldown then return end
+                    ButtonV.LastActivated = os.clock()
+                    ButtonV.Busy = true
+                    local oldText = Button.Title.Text
+                    if ButtonSettings.LoadingText and ButtonSettings.LoadingText ~= "" then
+                        Button.Title.Text = tostring(ButtonSettings.LoadingText)
+                    end
+                    local success, response = pcall(ButtonSettings.Callback)
+                    ButtonV.Busy = false
+                    if not success then
+                        TweenService:Create(Button, TweenInfo.new(0.25, Enum.EasingStyle.Exponential), {BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(85, 0, 0)}):Play()
+                        Button.Title.Text = "Callback Error"
+                        warn("Luna Interface Suite | " .. tostring(ButtonSettings.Name) .. " Callback Error: " .. tostring(response))
+                        task.delay(0.8, function()
+                            if Button and Button.Parent then
+                                Button.Title.Text = oldText
+                                TweenService:Create(Button, TweenInfo.new(0.25, Enum.EasingStyle.Exponential), {BackgroundTransparency = 0.5, BackgroundColor3 = Color3.fromRGB(32, 30, 38)}):Play()
+                            end
+                        end)
+                    else
+                        Button.Title.Text = oldText
+                        tween(Button.UIStroke, {Color = Color3.fromRGB(136, 131, 163)})
+                        task.delay(0.2, function()
+                            if Button and Button.Parent then
+                                tween(Button.UIStroke, {Color = ButtonV.Hover and Color3.fromRGB(87, 84, 104) or Color3.fromRGB(64, 61, 76)})
+                            end
+                        end)
+                    end
+                end
+                Button.Interact["MouseButton1Click"]:Connect(function()
+                    if ButtonSettings.Confirm then
+                        Luna:CreatePopUp({
+                            Title = ButtonSettings.ConfirmTitle or "Confirm Action",
+                            Subtitle = ButtonSettings.Name,
+                            Body = ButtonSettings.ConfirmText or "Are you sure you want to continue?",
+                            CloseOnOutside = false,
+                            Buttons = {
+                                {Name = "Continue", Callback = function(popup)
+                                    popup:Close()
+                                    task.defer(invokeButton)
+                                end},
+                                {Name = "Cancel", Action = "Close"}
+                            }
+                        })
+                    else
+                        invokeButton()
+                    end
+                end)
 
 				Button["MouseEnter"]:Connect(function()
 					ButtonV.Hover = true
@@ -3875,13 +3704,20 @@ function Luna:CreateWindow(WindowSettings)
 
 				function ButtonV:Set(ButtonSettings2)
 					ButtonSettings2 = Kwargify({
-						Name = ButtonSettings.Name,
-						Description = ButtonSettings.Description,
-						Callback = ButtonSettings.Callback
+                    Name = ButtonSettings.Name,
+                    Description = ButtonSettings.Description,
+                    Confirm = ButtonSettings.Confirm,
+                    ConfirmTitle = ButtonSettings.ConfirmTitle,
+                    ConfirmText = ButtonSettings.ConfirmText,
+                    Cooldown = ButtonSettings.Cooldown,
+                    LoadingText = ButtonSettings.LoadingText,
+                    Enabled = ButtonSettings.Enabled,
+                    Callback = ButtonSettings.Callback
 					}, ButtonSettings2 or {})
 
-					ButtonSettings = ButtonSettings2
-					ButtonV.Settings = ButtonSettings2
+                    ButtonSettings = ButtonSettings2
+                    ButtonV.Settings = ButtonSettings2
+                    ButtonV.Enabled = ButtonSettings.Enabled ~= false
 
 					Button.Name = ButtonSettings.Name
 					Button.Title.Text = ButtonSettings.Name
@@ -3889,6 +3725,24 @@ function Luna:CreateWindow(WindowSettings)
 						Button.Desc.Text = ButtonSettings.Description
 					end
 				end
+
+                function ButtonV:SetEnabled(enabled)
+                    self.Enabled = enabled == true
+                    Button.Interact.Active = self.Enabled
+                    Button.Interact.AutoButtonColor = self.Enabled
+                    Button.Title.TextTransparency = self.Enabled and 0 or 0.45
+                    if Button.Desc then Button.Desc.TextTransparency = self.Enabled and 0.35 or 0.65 end
+                    return self
+                end
+                function ButtonV:SetVisible(visible)
+                    Button.Visible = visible == true
+                    return self
+                end
+                function ButtonV:SetText(text)
+                    Button.Title.Text = tostring(text or "")
+                    Button.Name = tostring(text or "Button")
+                    return self
+                end
 
 				function ButtonV:Destroy()
 					Button.Visible = false
@@ -5644,11 +5498,17 @@ function Luna:CreateWindow(WindowSettings)
 		function Tab:CreateButton(ButtonSettings)
 
 			ButtonSettings = Kwargify({
-				Name = "Button",
-				Description = nil,
+                Name = "Button",
+                Description = nil,
                 Primary = false,
                 RightClickCallback = nil,
-				Callback = function()
+                Confirm = false,
+                ConfirmTitle = "Confirm Action",
+                ConfirmText = "Are you sure you want to continue?",
+                Cooldown = 0,
+                LoadingText = "Working...",
+                Enabled = true,
+                Callback = function()
 
 				end,
 			}, ButtonSettings or {})
@@ -5690,30 +5550,49 @@ function Luna:CreateWindow(WindowSettings)
 				TweenService:Create(Button.Desc, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {TextTransparency = 0}):Play()	
 			end
 
-			Button.Interact["MouseButton1Click"]:Connect(function()
-				local Success,Response = pcall(ButtonSettings.Callback)
-
-				if not Success then
-					TweenService:Create(Button, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {BackgroundTransparency = 0}):Play()
-					TweenService:Create(Button, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {BackgroundColor3 = Color3.fromRGB(85, 0, 0)}):Play()
-					TweenService:Create(Button.UIStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {Transparency = 1}):Play()
-					Button.Title.Text = "Callback Error"
-					print("Luna Interface Suite | "..ButtonSettings.Name.." Callback Error " ..tostring(Response))
-					wait(0.5)
-					Button.Title.Text = ButtonSettings.Name
-					TweenService:Create(Button, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {BackgroundTransparency = 0.5}):Play()
-					TweenService:Create(Button, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {BackgroundColor3 = Color3.fromRGB(32, 30, 38)}):Play()
-					TweenService:Create(Button.UIStroke, TweenInfo.new(0.7, Enum.EasingStyle.Exponential), {Transparency = 0.5}):Play()
-				else
-					tween(Button.UIStroke, {Color = Color3.fromRGB(136, 131, 163)})
-					wait(0.2)
-					if ButtonV.Hover then
-						tween(Button.UIStroke, {Color = Color3.fromRGB(87, 84, 104)})
-					else
-						tween(Button.UIStroke, {Color = Color3.fromRGB(64,61,76)})
-					end
-				end
-			end)
+            ButtonV.Enabled = ButtonSettings.Enabled ~= false
+            ButtonV.Busy = false
+            ButtonV.LastActivated = -math.huge
+            local function invokeTabButton()
+                if ButtonV.Busy or not ButtonV.Enabled then return end
+                local cooldown = math.max(0, tonumber(ButtonSettings.Cooldown) or 0)
+                if os.clock() - ButtonV.LastActivated < cooldown then return end
+                ButtonV.LastActivated = os.clock()
+                ButtonV.Busy = true
+                local oldText = Button.Title.Text
+                if ButtonSettings.LoadingText and ButtonSettings.LoadingText ~= "" then Button.Title.Text = tostring(ButtonSettings.LoadingText) end
+                local success, response = pcall(ButtonSettings.Callback)
+                ButtonV.Busy = false
+                Button.Title.Text = oldText
+                if not success then
+                    Button.Title.Text = "Callback Error"
+                    warn("Luna Interface Suite | " .. tostring(ButtonSettings.Name) .. " Callback Error: " .. tostring(response))
+                    task.delay(0.8, function()
+                        if Button and Button.Parent then Button.Title.Text = oldText end
+                    end)
+                else
+                    tween(Button.UIStroke, {Color = Color3.fromRGB(136, 131, 163)})
+                    task.delay(0.2, function()
+                        if Button and Button.Parent then tween(Button.UIStroke, {Color = ButtonV.Hover and Color3.fromRGB(87, 84, 104) or Color3.fromRGB(64, 61, 76)}) end
+                    end)
+                end
+            end
+            Button.Interact["MouseButton1Click"]:Connect(function()
+                if ButtonSettings.Confirm then
+                    Luna:CreatePopUp({
+                        Title = ButtonSettings.ConfirmTitle or "Confirm Action",
+                        Subtitle = ButtonSettings.Name,
+                        Body = ButtonSettings.ConfirmText or "Are you sure you want to continue?",
+                        CloseOnOutside = false,
+                        Buttons = {
+                            {Name = "Continue", Callback = function(popup) popup:Close(); task.defer(invokeTabButton) end},
+                            {Name = "Cancel", Action = "Close"}
+                        }
+                    })
+                else
+                    invokeTabButton()
+                end
+            end)
 
             if type(ButtonSettings.RightClickCallback) == "function" then
                 Button.Interact.MouseButton2Click:Connect(function()
@@ -5734,13 +5613,22 @@ function Luna:CreateWindow(WindowSettings)
 
 			function ButtonV:Set(ButtonSettings2)
 				ButtonSettings2 = Kwargify({
-					Name = ButtonSettings.Name,
-					Description = ButtonSettings.Description,
-					Callback = ButtonSettings.Callback
-				}, ButtonSettings2 or {})
+                        Name = ButtonSettings.Name,
+                        Description = ButtonSettings.Description,
+                        Confirm = ButtonSettings.Confirm,
+                        ConfirmTitle = ButtonSettings.ConfirmTitle,
+                        ConfirmText = ButtonSettings.ConfirmText,
+                        Cooldown = ButtonSettings.Cooldown,
+                        LoadingText = ButtonSettings.LoadingText,
+                        Enabled = ButtonSettings.Enabled,
+                        Primary = ButtonSettings.Primary,
+                        RightClickCallback = ButtonSettings.RightClickCallback,
+                        Callback = ButtonSettings.Callback
+                    }, ButtonSettings2 or {})
 
-				ButtonSettings = ButtonSettings2
-				ButtonV.Settings = ButtonSettings2
+                ButtonSettings = ButtonSettings2
+                ButtonV.Settings = ButtonSettings2
+                ButtonV.Enabled = ButtonSettings.Enabled ~= false
 
 				Button.Name = ButtonSettings.Name
 				Button.Title.Text = ButtonSettings.Name
@@ -5748,6 +5636,26 @@ function Luna:CreateWindow(WindowSettings)
 					Button.Desc.Text = ButtonSettings.Description
 				end
 			end
+
+            function ButtonV:SetEnabled(enabled)
+                self.Enabled = enabled == true
+                Button.Interact.Active = self.Enabled
+                Button.Interact.AutoButtonColor = self.Enabled
+                Button.Title.TextTransparency = self.Enabled and 0 or 0.45
+                if Button.Desc then Button.Desc.TextTransparency = self.Enabled and 0.35 or 0.65 end
+                return self
+            end
+            function ButtonV:SetVisible(visible)
+                Button.Visible = visible == true
+                return self
+            end
+            function ButtonV:SetText(text)
+                text = tostring(text or "")
+                Button.Name = text
+                Button.Title.Text = text
+                ButtonSettings.Name = text
+                return self
+            end
 
 			function ButtonV:Destroy()
 				Button.Visible = false
@@ -7791,97 +7699,6 @@ function Luna:CreateWindow(WindowSettings)
 			Title.TextTransparency = 1
 			TweenService:Create(Title, TweenInfo.new(0.4, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {TextTransparency = 0}):Play()
 
-			Tab:CreateSection("Custom Editor")
-
-			local c1cp = Tab:CreateColorPicker({
-				Name = "Color 1",
-				Color = Color3.fromRGB(117, 164, 206),
-			}, "LunaInterfaceSuitePrebuiltCPC1") -- A flag is the identifier for the configuration file, make sure every element has a different flag if you're using configuration saving to ensure no overlaps
-
-			local c2cp = Tab:CreateColorPicker({
-				Name = "Color 2",
-				Color = Color3.fromRGB(123, 201, 201),
-			}, "LunaInterfaceSuitePrebuiltCPC2")
-
-			local c3cp = Tab:CreateColorPicker({
-				Name = "Color 3",
-				Color = Color3.fromRGB(224, 138, 184),
-			}, "LunaInterfaceSuitePrebuiltCPC3") 
-
-			task.wait(1)
-
-			c1cp:Set({
-				Callback = function(Value)
-					if c2cp and c3cp then
-						Luna:SetGradientTheme(Value or Color3.fromRGB(255,255,255), c2cp.Color or Color3.fromRGB(255,255,255), c3cp.Color or Color3.fromRGB(255,255,255))
-					end
-				end
-			})
-
-			c2cp:Set({
-				Callback = function(Value)
-					if c1cp and c3cp then
-						Luna:SetGradientTheme(c1cp.Color or Color3.fromRGB(255,255,255), Value or Color3.fromRGB(255,255,255), c3cp.Color or Color3.fromRGB(255,255,255))
-					end
-				end
-			})
-
-			c3cp:Set({
-				Callback = function(Valuex)
-					if c2cp and c1cp then
-						Luna:SetGradientTheme(c1cp.Color or Color3.fromRGB(255,255,255), c2cp.Color or Color3.fromRGB(255,255,255), Valuex or Color3.fromRGB(255,255,255))
-					end
-				end
-			})
-
-            Tab:CreateSection("Default Theme")
-            Tab:CreateButton({
-                Name = "Restore Default Theme",
-                Callback = function()
-                    Luna:SetTheme("Default")
-                end,
-            })
-
-            Tab:CreateSection("Theme Mode")
-            Tab:CreateButton({
-                Name = "Use Current Themes",
-                Callback = function()
-                    Luna:SetThemeMode("Current")
-                end,
-            })
-            Tab:CreateButton({
-                Name = "Use Legacy Themes (Accent Gradients)",
-                Callback = function()
-                    Luna:SetThemeMode("Legacy")
-                end,
-            })
-
-            Tab:CreateSection("Luna Themes")
-            for themeName in pairs(ThemePalettes) do
-                if themeName ~= "Default" and not Luna.LegacyThemes[themeName] then
-                    Tab:CreateButton({
-                        Name = "Apply " .. tostring(themeName),
-                        Callback = function()
-                            Luna:SetTheme(themeName)
-                        end,
-                    })
-                end
-            end
-
-            Tab:CreateSection("Legacy Themes")
-            Tab:CreateParagraph({
-                Title = "Legacy Gradient Themes",
-                Text = "Legacy presets use Luna’s original three-color accent gradient behavior. They update the existing gradient accents through ThemeRemote and do not recolor the full interface."
-            })
-            for themeName in pairs(Luna.LegacyThemes) do
-                Tab:CreateButton({
-                    Name = "Legacy • " .. tostring(themeName),
-                    Callback = function()
-                        Luna:SetLegacyTheme(themeName)
-                    end,
-                })
-            end
-
             Tab:CreateSection("Optional Interface Layout")
             Tab:CreateParagraph({
                 Title = "Luna V2 • Optional",
@@ -7944,6 +7761,61 @@ function Luna:CreateWindow(WindowSettings)
                 end
             })
 
+            Tab:CreateSection("Navigation Layout")
+            Tab:CreateParagraph({
+                Title = "NewUI • Experimental",
+                Text = "Moves tab buttons into a horizontal row across the top of the window. Changing this layout requires a library restart and may temporarily interrupt active controls."
+            })
+            local newUISuppress = false
+            local newUIToggle
+            local function handleNewUIToggle(enabled)
+                if newUISuppress then return end
+                enabled = enabled == true
+                if enabled == (Luna.NewUIEnabled == true) then return end
+                local popup = Luna:CreatePopUp({
+                    Title = "NewUI Restart",
+                    Subtitle = "Navigation layout change",
+                    Body = "Changing NewUI will restart the library layout. Some controls may be temporarily unavailable while the tab navigation is rebuilt. Continue?",
+                    Footer = "You can switch back from Settings.",
+                    CloseOnOutside = false,
+                    Buttons = {
+                        {Name = "Restart", Callback = function(p)
+                            p:Close()
+                            task.delay(0.4, function()
+                                local ok, err = Luna:SetNewUIEnabled(enabled)
+                                if ok then WindowSettings.NewUI = enabled else warn("[Luna] NewUI change failed: " .. tostring(err)) end
+                            end)
+                        end},
+                        {Name = "Cancel", Action = "Close", Callback = function()
+                            if newUIToggle then
+                                newUISuppress = true
+                                newUIToggle:Set({CurrentValue = Luna.NewUIEnabled == true, Callback = handleNewUIToggle})
+                                newUISuppress = false
+                            end
+                        end}
+                    }
+                })
+            end
+            newUIToggle = Tab:CreateToggle({
+                Name = "Enable NewUI (Top Tabs)",
+                Description = "Moves tab buttons to the top. Restart required.",
+                CurrentValue = WindowSettings.NewUI == true,
+                Callback = handleNewUIToggle
+            })
+
+            Tab:CreateSection("Blur & Glass")
+            Tab:CreateSlider({
+                Name = "Background Blur",
+                Description = "0 disables blur. Higher values increase the background blur strength.",
+                Range = {0, 24},
+                Increment = 1,
+                CurrentValue = tonumber(WindowSettings.BlurSize) or 0,
+                Callback = function(value)
+                    WindowSettings.BlurSize = value
+                    Luna:SetBlurSize(value)
+                end
+            })
+
             Tab:CreateSection("Interface Customization")
             Tab:CreateSlider({
                 Name = "UI Scale (%)",
@@ -7968,6 +7840,105 @@ function Luna:CreateWindow(WindowSettings)
                 Text = "Detected: " .. profile.Device .. " • " .. profile.Platform,
                 Style = 2
             })
+
+            -- Theme controls intentionally live at the very bottom of Settings.
+			Tab:CreateSection("Custom Editor")
+
+			local c1cp = Tab:CreateColorPicker({
+				Name = "Color 1",
+				Color = Color3.fromRGB(117, 164, 206),
+			}, "LunaInterfaceSuitePrebuiltCPC1") -- A flag is the identifier for the configuration file, make sure every element has a different flag if you're using configuration saving to ensure no overlaps
+
+			local c2cp = Tab:CreateColorPicker({
+				Name = "Color 2",
+				Color = Color3.fromRGB(123, 201, 201),
+			}, "LunaInterfaceSuitePrebuiltCPC2")
+
+			local c3cp = Tab:CreateColorPicker({
+				Name = "Color 3",
+				Color = Color3.fromRGB(224, 138, 184),
+			}, "LunaInterfaceSuitePrebuiltCPC3") 
+
+			task.wait(1)
+
+			c1cp:Set({
+				Callback = function(Value)
+					if c2cp and c3cp then
+						Luna:SetGradientTheme(Value or Color3.fromRGB(255,255,255), c2cp.Color or Color3.fromRGB(255,255,255), c3cp.Color or Color3.fromRGB(255,255,255))
+					end
+				end
+			})
+
+			c2cp:Set({
+				Callback = function(Value)
+					if c1cp and c3cp then
+						Luna:SetGradientTheme(c1cp.Color or Color3.fromRGB(255,255,255), Value or Color3.fromRGB(255,255,255), c3cp.Color or Color3.fromRGB(255,255,255))
+					end
+				end
+			})
+
+			c3cp:Set({
+				Callback = function(Valuex)
+					if c2cp and c1cp then
+						Luna:SetGradientTheme(c1cp.Color or Color3.fromRGB(255,255,255), c2cp.Color or Color3.fromRGB(255,255,255), Valuex or Color3.fromRGB(255,255,255))
+					end
+				end
+			})
+
+            Tab:CreateSection("Default Theme")
+            Tab:CreateButton({
+                Name = "Restore Legacy Default (Nightlight Neo)",
+                Callback = function()
+                    Luna:SetLegacyTheme("Nightlight (Neo)")
+                end,
+            })
+            Tab:CreateButton({
+                Name = "Restore Current Default",
+                Callback = function()
+                    Luna:SetTheme("Default")
+                end,
+            })
+
+            Tab:CreateSection("Theme Mode")
+            Tab:CreateButton({
+                Name = "Use Current Themes",
+                Callback = function()
+                    Luna:SetThemeMode("Current")
+                end,
+            })
+            Tab:CreateButton({
+                Name = "Use Legacy Themes (Accent Gradients)",
+                Callback = function()
+                    Luna:SetThemeMode("Legacy")
+                end,
+            })
+
+            Tab:CreateSection("Luna Themes")
+            for themeName in pairs(ThemePalettes) do
+                if themeName ~= "Default" and not Luna.LegacyThemes[themeName] then
+                    Tab:CreateButton({
+                        Name = "Apply " .. tostring(themeName),
+                        Callback = function()
+                            Luna:SetTheme(themeName)
+                        end,
+                    })
+                end
+            end
+
+            Tab:CreateSection("Legacy Themes")
+            Tab:CreateParagraph({
+                Title = "Legacy Gradient Themes",
+                Text = "Legacy is the original Luna theme behavior and is the default legacy preset family. Legacy presets update accent gradients through ThemeRemote; the main interface keeps its Default colors. Current themes are separate full-interface palettes."
+            })
+            for themeName in pairs(Luna.LegacyThemes) do
+                Tab:CreateButton({
+                    Name = "Legacy • " .. tostring(themeName),
+                    Callback = function()
+                        Luna:SetLegacyTheme(themeName)
+                    end,
+                })
+            end
+
 
 		end
 
@@ -8235,6 +8206,108 @@ function Luna:CreateWindow(WindowSettings)
         return UDim2.new(size.X.Scale, size.X.Offset, size.Y.Scale, size.Y.Offset - amount)
     end
 
+    local newUILayoutSnapshot = nil
+    function Luna:IsNewUIEnabled()
+        return self.NewUIEnabled == true
+    end
+    function Luna:SetNewUIEnabled(enabled)
+        enabled = enabled == true
+        if enabled == (self.NewUIEnabled == true) then return true end
+        if not Navigation or not Elements or not Elements.Parent then return false, "Navigation layout is not ready" end
+        if enabled then
+            local tabsLayout = Navigation.Tabs:FindFirstChildOfClass("UIListLayout") or Navigation.Tabs:FindFirstChildOfClass("UIGridLayout")
+            local savedTabSizes = {}
+            for _, tabButton in ipairs(Navigation.Tabs:GetChildren()) do
+                if tabButton:IsA("GuiObject") and tabButton.Name ~= "InActive Template" then
+                    savedTabSizes[tabButton] = tabButton.Size
+                end
+            end
+            newUILayoutSnapshot = {
+                TabSizes = savedTabSizes,
+                NavigationPosition = Navigation.Position,
+                NavigationSize = Navigation.Size,
+                ContentPosition = Elements.Parent.Position,
+                ContentSize = Elements.Parent.Size,
+                TabsPosition = Navigation.Tabs.Position,
+                TabsSize = Navigation.Tabs.Size,
+                TabsLayout = tabsLayout and {ClassName = tabsLayout.ClassName, FillDirection = tabsLayout.FillDirection, HorizontalAlignment = tabsLayout.HorizontalAlignment, VerticalAlignment = tabsLayout.VerticalAlignment, Padding = tabsLayout.Padding, CellSize = tabsLayout:IsA("UIGridLayout") and tabsLayout.CellSize or nil, CellPadding = tabsLayout:IsA("UIGridLayout") and tabsLayout.CellPadding or nil, FillDirectionMaxCells = tabsLayout:IsA("UIGridLayout") and tabsLayout.FillDirectionMaxCells or nil},
+                PlayerVisible = Navigation:FindFirstChild("Player") and Navigation.Player.Visible
+            }
+            local title = Main:FindFirstChild("Title")
+            local top = title and (title.Position.Y.Offset + title.AbsoluteSize.Y + 8) or 56
+            if self._lunaV2Bar and self._lunaV2Bar.Parent then top = top + 28 end
+            Navigation.Position = UDim2.new(0, 8, 0, top)
+            Navigation.Size = UDim2.new(1, -16, 0, 48)
+            Navigation.Tabs.Position = UDim2.new(0, 0, 0, 0)
+            Navigation.Tabs.Size = UDim2.new(1, 0, 1, 0)
+            if tabsLayout then
+                tabsLayout.FillDirection = Enum.FillDirection.Horizontal
+                tabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+                tabsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+                tabsLayout.Padding = UDim.new(0, 6)
+                if tabsLayout:IsA("UIGridLayout") then
+                    tabsLayout.CellSize = UDim2.new(0, 104, 1, -6)
+                    tabsLayout.CellPadding = UDim2.new(0, 6, 0, 0)
+                    tabsLayout.FillDirectionMaxCells = math.max(1, #Navigation.Tabs:GetChildren() - 1)
+                end
+            end
+            for _, tabButton in ipairs(Navigation.Tabs:GetChildren()) do
+                if tabButton:IsA("GuiObject") and tabButton.Name ~= "InActive Template" then
+                    tabButton.Size = UDim2.new(0, 104, 1, -6)
+                end
+            end
+            local playerPanel = Navigation:FindFirstChild("Player")
+            if playerPanel then playerPanel.Visible = false end
+            Elements.Parent.Position = UDim2.new(Elements.Parent.Position.X.Scale, Elements.Parent.Position.X.Offset, 0, top + 54)
+            Elements.Parent.Size = UDim2.new(Elements.Parent.Size.X.Scale, Elements.Parent.Size.X.Offset, 1, -(top + 62))
+        else
+            local saved = newUILayoutSnapshot
+            if saved then
+                Navigation.Position = saved.NavigationPosition
+                Navigation.Size = saved.NavigationSize
+                Elements.Parent.Position = saved.ContentPosition
+                Elements.Parent.Size = saved.ContentSize
+                Navigation.Tabs.Position = saved.TabsPosition
+                Navigation.Tabs.Size = saved.TabsSize
+                local tabsLayout = Navigation.Tabs:FindFirstChildOfClass("UIListLayout") or Navigation.Tabs:FindFirstChildOfClass("UIGridLayout")
+                if tabsLayout and saved.TabsLayout then
+                    tabsLayout.FillDirection = saved.TabsLayout.FillDirection
+                    tabsLayout.HorizontalAlignment = saved.TabsLayout.HorizontalAlignment
+                    tabsLayout.VerticalAlignment = saved.TabsLayout.VerticalAlignment
+                    tabsLayout.Padding = saved.TabsLayout.Padding
+                    if tabsLayout:IsA("UIGridLayout") then
+                        if saved.TabsLayout.CellSize then tabsLayout.CellSize = saved.TabsLayout.CellSize end
+                        if saved.TabsLayout.CellPadding then tabsLayout.CellPadding = saved.TabsLayout.CellPadding end
+                        if saved.TabsLayout.FillDirectionMaxCells then tabsLayout.FillDirectionMaxCells = saved.TabsLayout.FillDirectionMaxCells end
+                    end
+                end
+                for tabButton, oldSize in pairs(saved.TabSizes or {}) do
+                    if tabButton and tabButton.Parent then tabButton.Size = oldSize end
+                end
+                local playerPanel = Navigation:FindFirstChild("Player")
+                if playerPanel and saved.PlayerVisible ~= nil then playerPanel.Visible = saved.PlayerVisible end
+            end
+            newUILayoutSnapshot = nil
+        end
+        self.NewUIEnabled = enabled
+        -- If NewUI changes while V2 is active, refresh V2's restore snapshot so
+        -- disabling V2 returns to the latest NewUI state rather than stale offsets.
+        if self._lunaV2Bar and self._lunaV2Bar.Parent and lunaV2OriginalLayout then
+            local navState = lunaV2OriginalLayout[Navigation]
+            if navState then
+                navState.Position = shiftY(Navigation.Position, -28)
+                navState.Size = Navigation.Size
+            end
+            local contentState = lunaV2OriginalLayout[Elements.Parent]
+            if contentState then
+                contentState.Position = shiftY(Elements.Parent.Position, -28)
+                contentState.Size = UDim2.new(Elements.Parent.Size.X.Scale, Elements.Parent.Size.X.Offset,
+                    Elements.Parent.Size.Y.Scale, Elements.Parent.Size.Y.Offset + 28)
+            end
+        end
+        return true
+    end
+
     local function getCustomAsset(path)
         if type(getcustomasset) == "function" then
             local ok, asset = pcall(getcustomasset, path)
@@ -8427,38 +8500,51 @@ function Luna:CreateWindow(WindowSettings)
 
     Luna._themeRoot = LunaUI
     Luna._windowRoot = Main
+    Luna._shadowRoot = Main.Parent and Main.Parent:FindFirstChild("ShadowHolder") or nil
     Luna._themeRemote = ensureThemeRemote(LunaUI)
-    Luna.ThemeMode = "Current"
+    Luna.ThemeMode = "Legacy"
     Luna.CurrentTheme = "Default"
     Luna.LastCurrentTheme = "Default"
+    Luna.CurrentLegacyTheme = "Nightlight (Neo)"
     Luna.ActivePalette = ThemePalettes.Default
-    Luna.ThemeGradient = getThemeGradient(ThemePalettes.Default)
+    Luna.ThemeGradient = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, LegacyThemeGradients["Nightlight (Neo)"][1]),
+        ColorSequenceKeypoint.new(0.5, LegacyThemeGradients["Nightlight (Neo)"][2]),
+        ColorSequenceKeypoint.new(1, LegacyThemeGradients["Nightlight (Neo)"][3])
+    })
     Luna._baseThemeSnapshot = captureBaseTheme(Main)
+    Luna:SetUIScale(1)
     if WindowSettings.Theme and ThemePalettes[WindowSettings.Theme] and WindowSettings.Theme ~= "Default" then
         Luna:SetTheme(WindowSettings.Theme)
     end
     if Luna._themeAddedConnection then Luna._themeAddedConnection:Disconnect() end
     Luna._themeAddedConnection = LunaUI.DescendantAdded:Connect(function(object)
+        -- Snapshot original values synchronously, before any deferred full-theme pass.
+        -- This prevents a later Legacy switch from restoring already-themed colors.
+        if object and object:IsA("GuiObject") and Luna._baseThemeSnapshot then
+            captureBaseThemeObject(Luna._baseThemeSnapshot, object)
+            for _, descendant in ipairs(object:GetDescendants()) do
+                captureBaseThemeObject(Luna._baseThemeSnapshot, descendant)
+            end
+        end
         task.defer(function()
             if not object or not object.Parent then return end
-            if object:IsA("GuiObject") and Luna._baseThemeSnapshot then
-                captureBaseThemeObject(Luna._baseThemeSnapshot, object)
-                for _, descendant in ipairs(object:GetDescendants()) do
-                    captureBaseThemeObject(Luna._baseThemeSnapshot, descendant)
-                end
-            end
             if Luna.ThemeMode == "Current" and Luna.ActivePalette then
                 applyFullTheme(object, Luna.ActivePalette, Luna.ThemeGradient)
             elseif Luna.ThemeMode == "Legacy" then
-                -- New controls connect to ThemeRemote during construction. Fire after
-                -- their descendants/listeners have been created so they receive the
-                -- selected legacy gradient just like the original library controls.
                 fireThemeRemote()
             end
         end)
     end)
 
     Luna.DeviceProfile = Luna:GetDeviceProfile()
+    Luna.BlurSize = math.clamp(tonumber(WindowSettings.BlurSize) or 0, 0, 24)
+    Luna:SetBlurSize(Luna.BlurSize)
+    Luna.NewUIEnabled = false
+    if WindowSettings.NewUI == true then
+        local newUiOk, newUiError = Luna:SetNewUIEnabled(true)
+        if not newUiOk then warn("[Luna] NewUI initialization failed: " .. tostring(newUiError)) end
+    end
     if Luna.DeviceProfile.Device == "Mobile" then
         pcall(function()
             Main.Size = UDim2.new(0.94, 0, 0.82, 0)
@@ -8584,6 +8670,8 @@ function Luna:SetThemeByName(name)
 end
 
 function Luna:Destroy()
+    local managedBlur = Lighting:FindFirstChild("LunaManagedBlur")
+    if managedBlur then managedBlur:Destroy() end
 	Main.Visible = false
 	for _, Notification in ipairs(Notifications:GetChildren()) do
 		if Notification.ClassName == "Frame" then
