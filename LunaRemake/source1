@@ -44,7 +44,7 @@ by Nebula Softworks
 
 ]]
 
-local Release = "Luna UI Library v2.1.6 | Release 8.1"
+local Release = "Luna UI Library v2.1.7 | Release 9.0"
 
 local Luna = { 
 	Folder = "Luna", 
@@ -53,7 +53,7 @@ local Luna = {
 }
 
 
--- Luna 2.1.1 extensions: synchronized clock, original button preserved, default and legacy themes, theme engine, and opt-in integrations.
+-- Luna 2.1.7: restored legacy gradient presets, required Settings tab, mandatory V2 topbar, and image loading fallbacks.
 local ThemePalettes = {
     -- Default restores Luna’s original blue/teal/pink visual identity.
     Default  = {Background = Color3.fromRGB(24, 26, 35), Surface = Color3.fromRGB(35, 38, 49), Primary = Color3.fromRGB(117, 164, 206), Text = Color3.fromRGB(245, 247, 255), Muted = Color3.fromRGB(150, 158, 176)},
@@ -68,13 +68,32 @@ local ThemePalettes = {
     Rose     = {Background = Color3.fromRGB(34, 18, 27), Surface = Color3.fromRGB(55, 29, 43), Primary = Color3.fromRGB(230, 113, 159), Text = Color3.fromRGB(255, 242, 248), Muted = Color3.fromRGB(195, 153, 172)},
     Mono     = {Background = Color3.fromRGB(17, 17, 17), Surface = Color3.fromRGB(34, 34, 34), Primary = Color3.fromRGB(205, 205, 205), Text = Color3.fromRGB(250, 250, 250), Muted = Color3.fromRGB(155, 155, 155)},
 }
--- These are the original five presets, kept available under a separate Legacy section.
-Luna.LegacyThemes = {Midnight = true, Crimson = true, Emerald = true, Solar = true, Nord = true}
+-- Keep the newer full-interface Solar palette available beside the restored Legacy Solar preset.
+ThemePalettes["Solar (Current)"] = ThemePalettes.Solar
+local LegacyThemeGradients = {
+["Nightlight (Classic)"] = {Color3.fromRGB(147, 255, 239), Color3.fromRGB(201,211,233), Color3.fromRGB(255, 167, 227)},
+	["Nightlight (Neo)"] = {Color3.fromRGB(117, 164, 206), Color3.fromRGB(123, 201, 201), Color3.fromRGB(224, 138, 175)},
+	Starlight = {Color3.fromRGB(147, 255, 239), Color3.fromRGB(181, 206, 241), Color3.fromRGB(214, 158, 243)},
+	Solar = {Color3.fromRGB(242, 157, 76), Color3.fromRGB(240, 179, 81), Color3.fromRGB(238, 201, 86)},
+	Sparkle = {Color3.fromRGB(199, 130, 242), Color3.fromRGB(221, 130, 238), Color3.fromRGB(243, 129, 233)},
+	Lime = {Color3.fromRGB(170, 255, 127), Color3.fromRGB(163, 220, 138), Color3.fromRGB(155, 185, 149)},
+	Vine = {Color3.fromRGB(0, 191, 143), Color3.fromRGB(0, 126, 94), Color3.fromRGB(0, 61, 46)},
+	Cherry = {Color3.fromRGB(148, 54, 54), Color3.fromRGB(168, 67, 70), Color3.fromRGB(188, 80, 86)},
+	Daylight = {Color3.fromRGB(51, 156, 255), Color3.fromRGB(89, 171, 237), Color3.fromRGB(127, 186, 218)},
+	Blossom = {Color3.fromRGB(255, 165, 243), Color3.fromRGB(213, 129, 231), Color3.fromRGB(170, 92, 218)},
+}
+Luna.LegacyThemes = {}
+for legacyName in pairs(LegacyThemeGradients) do
+    Luna.LegacyThemes[legacyName] = true
+end
 Luna.CurrentTheme = "Default"
+Luna.CurrentLegacyTheme = "Nightlight (Neo)"
 Luna.Themes = ThemePalettes
+Luna.LegacyThemeGradients = LegacyThemeGradients
 function Luna:GetThemeNames()
     local names = {}
     for name in pairs(ThemePalettes) do names[#names + 1] = name end
+    for name in pairs(LegacyThemeGradients) do names[#names + 1] = name end
     table.sort(names)
     return names
 end
@@ -179,7 +198,19 @@ local function applyLegacyIconTheme(root, palette)
             if object:GetAttribute("LunaOriginalImageColor3") == nil then
                 object:SetAttribute("LunaOriginalImageColor3", object.ImageColor3)
             end
-            object.ImageColor3 = palette.Primary
+            if palette.Gradient then
+                object.ImageColor3 = Color3.new(1, 1, 1)
+                local gradient = object:FindFirstChild("LunaLegacyIconGradient")
+                if not gradient then
+                    gradient = Instance.new("UIGradient")
+                    gradient.Name = "LunaLegacyIconGradient"
+                    gradient.Rotation = 0
+                    gradient.Parent = object
+                end
+                gradient.Color = palette.Gradient
+            else
+                object.ImageColor3 = palette.Primary
+            end
         end
     end
     styleIcon(root)
@@ -193,6 +224,8 @@ local function restoreLegacyIconColors(root)
             local original = object:GetAttribute("LunaOriginalImageColor3")
             if typeof(original) == "Color3" then object.ImageColor3 = original end
             object:SetAttribute("LunaOriginalImageColor3", nil)
+            local legacyGradient = object:FindFirstChild("LunaLegacyIconGradient")
+            if legacyGradient then legacyGradient:Destroy() end
         end
     end
     restore(root)
@@ -202,34 +235,43 @@ end
 Luna.ThemeMode = "Current"
 Luna.CurrentTheme = "Default"
 Luna.LastCurrentTheme = "Default"
-Luna.CurrentLegacyTheme = "Midnight"
+Luna.CurrentLegacyTheme = "Nightlight (Neo)"
+
+function Luna:SetLegacyTheme(themeName)
+    local colors = LegacyThemeGradients[themeName]
+    if not colors then return false, "Unknown legacy theme: " .. tostring(themeName) end
+    self.ThemeMode = "Legacy"
+    self.CurrentLegacyTheme = themeName
+    self.CurrentTheme = "Default"
+    self.ActivePalette = ThemePalettes.Default
+    self.ThemeGradient = getThemeGradient(ThemePalettes.Default)
+    if self._themeRoot then
+        applyFullTheme(self._windowRoot or self._themeRoot, ThemePalettes.Default, self.ThemeGradient)
+        applyLegacyIconTheme(self._themeRoot, {
+            Primary = colors[2],
+            Gradient = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, colors[1]),
+                ColorSequenceKeypoint.new(0.5, colors[2]),
+                ColorSequenceKeypoint.new(1, colors[3])
+            })
+        })
+    end
+    if self._themeRemote then self._themeRemote.Value = not self._themeRemote.Value end
+    return true
+end
 
 function Luna:SetTheme(themeName)
     local palette = ThemePalettes[themeName]
-    if not palette then return false, "Unknown theme: " .. tostring(themeName) end
-
-    if self.LegacyThemes[themeName] then
-        self.ThemeMode = "Legacy"
-        self.CurrentLegacyTheme = themeName
-        self.CurrentTheme = "Default"
-        self.ActivePalette = ThemePalettes.Default
-        self.ThemeGradient = getThemeGradient(ThemePalettes.Default)
-        if self._themeRoot then
-            applyFullTheme(self._windowRoot or self._themeRoot, ThemePalettes.Default, self.ThemeGradient)
-            applyLegacyIconTheme(self._themeRoot, palette)
-        end
-    else
-        self.ThemeMode = "Current"
-        self.CurrentTheme = themeName
-        self.LastCurrentTheme = themeName
-        self.ActivePalette = palette
-        self.ThemeGradient = getThemeGradient(palette)
-        if self._themeRoot then
-            restoreLegacyIconColors(self._themeRoot)
-            applyFullTheme(self._windowRoot or self._themeRoot, palette, self.ThemeGradient)
-        end
+    if not palette then return false, "Unknown current theme: " .. tostring(themeName) end
+    self.ThemeMode = "Current"
+    self.CurrentTheme = themeName
+    self.LastCurrentTheme = themeName
+    self.ActivePalette = palette
+    self.ThemeGradient = getThemeGradient(palette)
+    if self._themeRoot then
+        restoreLegacyIconColors(self._themeRoot)
+        applyFullTheme(self._windowRoot or self._themeRoot, palette, self.ThemeGradient)
     end
-
     if self._themeRemote then self._themeRemote.Value = not self._themeRemote.Value end
     return true
 end
@@ -239,9 +281,9 @@ function Luna:SetThemeMode(mode)
     if mode == "current" then
         return self:SetTheme(self.LastCurrentTheme or "Default")
     elseif mode == "legacy" then
-        local legacy = self.CurrentLegacyTheme or "Midnight"
-        if not self.LegacyThemes[legacy] then legacy = "Midnight" end
-        return self:SetTheme(legacy)
+        local legacy = self.CurrentLegacyTheme or "Nightlight (Neo)"
+        if not LegacyThemeGradients[legacy] then legacy = "Nightlight (Neo)" end
+        return self:SetLegacyTheme(legacy)
     end
     return false, "Theme mode must be Current or Legacy"
 end
@@ -1811,18 +1853,6 @@ local IconModule = {
 -- Other Variables
 local request = (syn and syn.request) or (http and http.request) or http_request or nil
 local tweeninfo = TweenInfo.new(0.3, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-local PresetGradients = {
-	["Nightlight (Classic)"] = {Color3.fromRGB(147, 255, 239), Color3.fromRGB(201,211,233), Color3.fromRGB(255, 167, 227)},
-	["Nightlight (Neo)"] = {Color3.fromRGB(117, 164, 206), Color3.fromRGB(123, 201, 201), Color3.fromRGB(224, 138, 175)},
-	Starlight = {Color3.fromRGB(147, 255, 239), Color3.fromRGB(181, 206, 241), Color3.fromRGB(214, 158, 243)},
-	Solar = {Color3.fromRGB(242, 157, 76), Color3.fromRGB(240, 179, 81), Color3.fromRGB(238, 201, 86)},
-	Sparkle = {Color3.fromRGB(199, 130, 242), Color3.fromRGB(221, 130, 238), Color3.fromRGB(243, 129, 233)},
-	Lime = {Color3.fromRGB(170, 255, 127), Color3.fromRGB(163, 220, 138), Color3.fromRGB(155, 185, 149)},
-	Vine = {Color3.fromRGB(0, 191, 143), Color3.fromRGB(0, 126, 94), Color3.fromRGB(0, 61, 46)},
-	Cherry = {Color3.fromRGB(148, 54, 54), Color3.fromRGB(168, 67, 70), Color3.fromRGB(188, 80, 86)},
-	Daylight = {Color3.fromRGB(51, 156, 255), Color3.fromRGB(89, 171, 237), Color3.fromRGB(127, 186, 218)},
-	Blossom = {Color3.fromRGB(255, 165, 243), Color3.fromRGB(213, 129, 231), Color3.fromRGB(170, 92, 218)},
-}
 
 local function GetIcon(icon, source)
 	if source == "Custom" then
@@ -2616,7 +2646,11 @@ function Luna:CreatePopUp(data)
 	Container.Title.Title.TextTransparency = 1
 	Container.Title.subtitle.Text = data.Subtitle or ""
 	Container.Title.subtitle.TextTransparency = 1
-	Container.Logo.Image = "rbxassetid://" .. tostring(data.LogoID or "6031097225")
+    local popupLogoImage = tostring(data.LogoID or "6031097225")
+    if not popupLogoImage:match("^rbxassetid://") and not popupLogoImage:match("^rbxthumb://") then
+        popupLogoImage = "rbxassetid://" .. popupLogoImage
+    end
+	Container.Logo.Image = popupLogoImage
 	Container.Logo.ImageTransparency = 1
 	if Container:FindFirstChild("Line") then
 		Container.Line.BackgroundTransparency = 1
@@ -2971,8 +3005,8 @@ function Luna:CreateWindow(WindowSettings)
         CreditsText = "Original credits: @zkayreal, Hunter, JustHey, Throit, Wally, Sirius, Luna Executor, Latte Softworks, qweery and contributors. Updated features and maintenance by @trustmyfunds.",
         Theme = "Default",
         DeveloperCredit = "@trustmyfunds (Updated Features)",
-        -- Luna V2 is opt-in. Standard Luna remains the default layout.
-        LunaV2Enabled = false,
+        -- Luna V2 is required for every window.
+        LunaV2Enabled = true,
         WatermarkImage = "https://raw.githubusercontent.com/byforn/keysystemauth/main/IMG_3184.png",
         GameIcon = nil,
 
@@ -3009,7 +3043,11 @@ function Luna:CreateWindow(WindowSettings)
 
 	Main.Title.Title.Text = WindowSettings.Name
 	Main.Title.subtitle.Text = WindowSettings.Subtitle
-	Main.Logo.Image = "rbxassetid://" .. WindowSettings.LogoID
+    local mainLogoImage = tostring(WindowSettings.LogoID or "6031097225")
+    if not mainLogoImage:match("^rbxassetid://") and not mainLogoImage:match("^rbxthumb://") then
+        mainLogoImage = "rbxassetid://" .. mainLogoImage
+    end
+	Main.Logo.Image = mainLogoImage
 
 	Main.Visible = true
 	Main.BackgroundTransparency = 1
@@ -3579,6 +3617,13 @@ function Luna:CreateWindow(WindowSettings)
 			Icon = "view_in_ar",
 			ImageSource = "Material" 
 		}, TabSettings or {})
+
+        if tostring(TabSettings.Name):lower() == "settings" and Window.Settings then
+            return Window.Settings
+        end
+        if tostring(TabSettings.Name):lower() == "settings" then
+            Window.Settings = Tab
+        end
 
 		local TabButton = Navigation.Tabs["InActive Template"]:Clone()
 
@@ -7763,36 +7808,15 @@ function Luna:CreateWindow(WindowSettings)
                 Tab:CreateButton({
                     Name = "Legacy • " .. tostring(themeName),
                     Callback = function()
-                        Luna:SetTheme(themeName)
+                        Luna:SetLegacyTheme(themeName)
                     end,
                 })
             end
 
-			Tab:CreateSection("Preset Gradients")
-
-			for i,v in pairs(PresetGradients) do
-				Tab:CreateButton({
-					Name = tostring(i),
-					Callback = function()
-						c1cp:Set({ Color = v[1] })
-						c2cp:Set({ Color = v[2] })
-						c3cp:Set({ Color = v[3] })
-					end,
-				})
-			end
-
-            Tab:CreateSection("Optional Layout")
+            Tab:CreateSection("Required Layout")
             Tab:CreateParagraph({
-                Title = "Luna V2",
-                Text = "Luna V2 is an optional layout. When enabled, it adds a compact bar below the title with your watermark, the current game name, and the game thumbnail. Standard Luna remains active when this option is off."
-            })
-            Tab:CreateToggle({
-                Name = "Enable Luna V2",
-                Description = "Off by default. You can turn it off again at any time.",
-                CurrentValue = Luna:IsLunaV2Enabled(),
-                Callback = function(value)
-                    Luna:SetLunaV2Enabled(value)
-                end,
+                Title = "Luna V2 • Required",
+                Text = "Luna V2 is now a required part of every Luna window. Its compact topbar displays the watermark, current game name, and game thumbnail. The standard Luna interface remains underneath it; V2 cannot be disabled."
             })
 
             Tab:CreateSection("Interface Customization")
@@ -8069,7 +8093,13 @@ function Luna:CreateWindow(WindowSettings)
     -- Its text, appearance, position, and behavior are not rewritten here.
     Luna.FloatingButton = LunaUI.MobileSupport
 
-    -- Luna V2 is a separate, opt-in layout. Standard Luna is untouched while it is off.
+    -- Luna V2 is mandatory. Reset the per-window state before building this window's bar.
+    if Luna._lunaV2Bar then
+        pcall(function() Luna._lunaV2Bar:Destroy() end)
+    end
+    Luna._lunaV2Bar = nil
+    Luna.LunaV2Enabled = false
+
     local lunaV2OriginalLayout = nil
     local function shiftY(position, amount)
         return UDim2.new(position.X.Scale, position.X.Offset, position.Y.Scale, position.Y.Offset + amount)
@@ -8077,22 +8107,69 @@ function Luna:CreateWindow(WindowSettings)
     local function reduceHeight(size, amount)
         return UDim2.new(size.X.Scale, size.X.Offset, size.Y.Scale, size.Y.Offset - amount)
     end
+
+    local function getCustomAsset(path)
+        if type(getcustomasset) == "function" then
+            local ok, asset = pcall(getcustomasset, path)
+            if ok and type(asset) == "string" and asset ~= "" then return asset end
+        end
+        if type(getsynasset) == "function" then
+            local ok, asset = pcall(getsynasset, path)
+            if ok and type(asset) == "string" and asset ~= "" then return asset end
+        end
+        return nil
+    end
+
     local function resolveV2Image(source, fileName)
         if source == nil or source == "" then return nil end
         source = tostring(source)
         if source:match("^%d+$") then return "rbxassetid://" .. source end
         if source:match("^rbxassetid://") or source:match("^rbxthumb://") then return source end
+
         if source:match("^https?://") then
-            local ok, data = pcall(function() return game:HttpGet(source) end)
-            if ok and type(data) == "string" and #data > 0 then
-                local path = "Luna/" .. fileName
-                pcall(function() if not isfolder("Luna") then makefolder("Luna") end end)
-                local wrote = pcall(function() writefile(path, data) end)
-                if wrote then
-                    local assetOk, asset = pcall(function() return getcustomasset(path) end)
-                    if not assetOk then assetOk, asset = pcall(function() return getsynasset(path) end) end
-                    if assetOk and type(asset) == "string" then return asset end
+            -- Some executors expose a direct URL-to-asset helper.
+            if type(getcustomassetfromurl) == "function" then
+                local directOk, directAsset = pcall(getcustomassetfromurl, source)
+                if directOk and type(directAsset) == "string" and directAsset ~= "" then
+                    return directAsset
                 end
+            end
+
+            local path = "Luna/" .. tostring(fileName or "LunaImage.png")
+            local cachedAsset = nil
+            if type(isfile) == "function" then
+                local existsOk, exists = pcall(isfile, path)
+                if existsOk and exists then cachedAsset = getCustomAsset(path) end
+            end
+            if cachedAsset then return cachedAsset end
+
+            local data = nil
+            local httpOk, httpData = pcall(function()
+                return game:HttpGet(source)
+            end)
+            if httpOk and type(httpData) == "string" and #httpData > 0 then
+                data = httpData
+            elseif type(request) == "function" then
+                local requestOk, response = pcall(request, {Url = source, Method = "GET"})
+                if requestOk and type(response) == "table" and response.Success ~= false then
+                    data = response.Body
+                end
+            end
+
+            if type(data) == "string" and #data > 0 and type(writefile) == "function" then
+                pcall(function()
+                    if type(isfolder) == "function" then
+                        local folderOk, exists = pcall(isfolder, "Luna")
+                        if not folderOk or not exists then
+                            if type(makefolder) == "function" then makefolder("Luna") end
+                        end
+                    elseif type(makefolder) == "function" then
+                        pcall(makefolder, "Luna")
+                    end
+                    writefile(path, data)
+                end)
+                local asset = getCustomAsset(path)
+                if asset then return asset end
             end
         end
         return nil
@@ -8103,26 +8180,10 @@ function Luna:CreateWindow(WindowSettings)
     end
 
     function Luna:SetLunaV2Enabled(enabled)
-        enabled = enabled == true
-        if enabled == self.LunaV2Enabled and ((enabled and self._lunaV2Bar) or not enabled) then
-            return true
+        if enabled ~= true then
+            return false, "Luna V2 is required and cannot be disabled."
         end
-
-        if not enabled then
-            if self._lunaV2Bar then
-                self._lunaV2Bar:Destroy()
-                self._lunaV2Bar = nil
-            end
-            if lunaV2OriginalLayout then
-                for object, layout in pairs(lunaV2OriginalLayout) do
-                    if object and object.Parent then
-                        object.Position = layout.Position
-                        object.Size = layout.Size
-                    end
-                end
-                lunaV2OriginalLayout = nil
-            end
-            self.LunaV2Enabled = false
+        if self.LunaV2Enabled == true and self._lunaV2Bar and self._lunaV2Bar.Parent then
             return true
         end
 
@@ -8146,7 +8207,7 @@ function Luna:CreateWindow(WindowSettings)
         topbar.BorderSizePixel = 0
         topbar.BackgroundColor3 = ThemePalettes.Default.Surface
         topbar.BackgroundTransparency = 0.08
-        topbar.Position = UDim2.new(0, 8, 0, titleBar.Position.Y.Offset + titleBar.AbsoluteSize.Y)
+        topbar.Position = UDim2.new(0, 8, 0, titleBar.Position.Y.Offset + titleBar.AbsoluteSize.Y + 1)
         topbar.Size = UDim2.new(1, -16, 0, barHeight - 3)
         topbar.ZIndex = 20
         topbar.Parent = Main
@@ -8161,8 +8222,14 @@ function Luna:CreateWindow(WindowSettings)
         watermark.Position = UDim2.new(0, 7, 0.5, 0)
         watermark.AnchorPoint = Vector2.new(0, 0.5)
         watermark.ScaleType = Enum.ScaleType.Fit
+        watermark.ImageColor3 = Color3.new(1, 1, 1)
+        watermark.ImageTransparency = 0
         watermark.ZIndex = 21
-        watermark.Image = resolveV2Image(WindowSettings.WatermarkImage, "HubWatermark.png") or ""
+        local watermarkSource = resolveV2Image(WindowSettings.WatermarkImage, "HubWatermark.png")
+        if not watermarkSource then
+            watermarkSource = resolveV2Image(WindowSettings.LogoID, "HubWatermarkFallback.png")
+        end
+        watermark.Image = watermarkSource or ""
         watermark.Parent = topbar
 
         local gameName = tostring(game.Name or "Unknown")
@@ -8191,8 +8258,17 @@ function Luna:CreateWindow(WindowSettings)
         gameThumbnail.Position = UDim2.new(1, -7, 0.5, 0)
         gameThumbnail.AnchorPoint = Vector2.new(1, 0.5)
         gameThumbnail.ScaleType = Enum.ScaleType.Fit
-        gameThumbnail.Image = WindowSettings.GameIcon
-            or ("rbxthumb://type=GameIcon&id=" .. tostring(game.PlaceId) .. "&w=150&h=150")
+        local thumbnailSource = resolveV2Image(WindowSettings.GameIcon, "GameThumbnail.png")
+        if not thumbnailSource then
+            local universeId = tonumber(game.GameId) or 0
+            if universeId > 0 then
+                thumbnailSource = "rbxthumb://type=GameIcon&id=" .. tostring(universeId) .. "&w=150&h=150"
+            else
+                thumbnailSource = "rbxthumb://type=GameThumbnail&id=" .. tostring(game.PlaceId) .. "&w=150&h=150"
+            end
+        end
+        gameThumbnail.Image = thumbnailSource
+        gameThumbnail.ImageTransparency = 0
         gameThumbnail.ZIndex = 21
         gameThumbnail.Parent = topbar
         local thumbCorner = Instance.new("UICorner")
@@ -8201,13 +8277,13 @@ function Luna:CreateWindow(WindowSettings)
 
         self._lunaV2Bar = topbar
         self.LunaV2Enabled = true
-        return true
-    end
 
-    if WindowSettings.LunaV2Enabled == true then
-        Luna:SetLunaV2Enabled(true)
-    else
-        Luna.LunaV2Enabled = false
+        task.spawn(function()
+            pcall(function()
+                game:GetService("ContentProvider"):PreloadAsync({watermark, gameThumbnail})
+            end)
+        end)
+        return true
     end
 
     Luna._themeRoot = LunaUI
@@ -8225,7 +8301,15 @@ function Luna:CreateWindow(WindowSettings)
         task.defer(function()
             if object and object.Parent and Luna.ActivePalette then
                 if Luna.ThemeMode == "Legacy" then
-                    applyLegacyIconTheme(object, ThemePalettes[Luna.CurrentLegacyTheme] or ThemePalettes.Midnight)
+                    local legacyColors = LegacyThemeGradients[Luna.CurrentLegacyTheme] or LegacyThemeGradients["Nightlight (Neo)"]
+                    applyLegacyIconTheme(object, {
+                        Primary = legacyColors[2],
+                        Gradient = ColorSequence.new({
+                            ColorSequenceKeypoint.new(0, legacyColors[1]),
+                            ColorSequenceKeypoint.new(0.5, legacyColors[2]),
+                            ColorSequenceKeypoint.new(1, legacyColors[3])
+                        })
+                    })
                 else
                     applyFullTheme(object, Luna.ActivePalette, Luna.ThemeGradient)
                 end
@@ -8240,6 +8324,31 @@ function Luna:CreateWindow(WindowSettings)
             Main.Position = UDim2.fromScale(0.5, 0.5)
             Main.AnchorPoint = Vector2.new(0.5, 0.5)
         end)
+    end
+
+    -- Every window receives a built-in Settings tab; no opt-in setup call is required.
+    local settingsTab = Window:CreateTab({
+        Name = "Settings",
+        Icon = "settings",
+        ImageSource = "Material",
+        ShowTitle = true
+    })
+    if settingsTab and settingsTab.BuildThemeSection then
+        local settingsOk, settingsError = pcall(function()
+            settingsTab:BuildThemeSection()
+        end)
+        if not settingsOk then
+            warn("[Luna] Settings initialization failed: " .. tostring(settingsError))
+        end
+    end
+    -- The Settings tab is available immediately, but the user's first content tab
+    -- should still become the initial active tab when they create it.
+    FirstTab = true
+
+    -- Luna V2 is always enabled and cannot be switched off.
+    local v2Ok, v2Error = Luna:SetLunaV2Enabled(true)
+    if not v2Ok then
+        warn("[Luna] Required V2 topbar could not initialize: " .. tostring(v2Error))
     end
 
 	return Window
