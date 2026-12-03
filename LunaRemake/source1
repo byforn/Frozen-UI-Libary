@@ -1,12 +1,112 @@
 --[[
+
+
+
+██╗     ██╗   ██╗███╗   ██╗ █████╗     ██╗███╗   ██╗████████╗███████╗██████╗ ███████╗ █████╗  ██████╗███████╗    ███████╗██╗   ██╗██╗████████╗███████╗
+██║     ██║   ██║████╗  ██║██╔══██╗    ██║████╗  ██║╚══██╔══╝██╔════╝██╔══██╗██╔════╝██╔══██╗██╔════╝██╔════╝    ██╔════╝██║   ██║██║╚══██╔══╝██╔════╝
+██║     ██║   ██║██╔██╗ ██║███████║    ██║██╔██╗ ██║   ██║   █████╗  ██████╔╝█████╗  ███████║██║     █████╗      ███████╗██║   ██║██║   ██║   █████╗  
+██║     ██║   ██║██║╚██╗██║██╔══██║    ██║██║╚██╗██║   ██║   ██╔══╝  ██╔══██╗██╔══╝  ██╔══██║██║     ██╔══╝      ╚════██║██║   ██║██║   ██║   ██╔══╝  
+███████╗╚██████╔╝██║ ╚████║██║  ██║    ██║██║ ╚████║   ██║   ███████╗██║  ██║██║     ██║  ██║╚██████╗███████╗    ███████║╚██████╔╝██║   ██║   ███████╗
+╚══════╝ ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝    ╚═╝╚═╝  ╚═══╝   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝  ╚═╝ ╚═════╝╚══════╝    ╚══════╝ ╚═════╝ ╚═╝   ╚═╝   ╚══════╝
+by    d8b   db d88888b d8888b. db    db db       .d8b.       .d8888.  .d88b.  d88888b d888888b db   d8b   db  .d88b.  d8888b. db   dD .d8888. 
+      888o  88 88'     88  `8D 88    88 88      d8' `8b      88'  YP .8P  Y8. 88'     `~~88~~' 88   I8I   88 .8P  Y8. 88  `8D 88 ,8P' 88'  YP 
+      88V8o 88 88ooooo 88oooY' 88    88 88      88ooo88      `8bo.   88    88 88ooo      88    88   I8I   88 88    88 88oobY' 88,8P   `8bo.   
+      88 V8o88 88~~~~~ 88~~~b. 88    88 88      88~~~88        `Y8b. 88    88 88~~~      88    Y8   I8I   88 88    88 88`8b   88`8b     `Y8b. 
+      88  V888 88.     88   8D 88b  d88 88booo. 88   88      db   8D `8b  d8' 88         88    `8b d8'8b d8' `8b  d8' 88 `88. 88 `88. db   8D 
+      VP   V8P Y88888P Y8888P' ~Y8888P' Y88888P YP   YP      `8888Y'  `Y88P'  YP         YP     `8b8' `8d8'   `Y88P'  88   YD YP   YD `8888Y' 
+
+
+Main Credits
+@zkayreal (Project Yielding) | Maintain updates and bugs / errors fixes
+Hunter (Nebula Softworks) | Designing And Programming | Main Developer
+JustHey (Nebula Softworks) | Configurations, Bug Fixing And More! | Co Developer
+Throit | Color Picker
+Wally | Dragging And Certain Functions
+Sirius | PCall Parsing, Notifications, Slider And Home Tab
+Luna Executor | Original UI
+
+
+Extra Credits / Provided Certain Elements
+
+Pookie Pepelss | Bug Tester
+Inori | Configuration Concept
+Latte Softworks and qweery | Lucide Icons And Material Icons
+kirill9655 | Loading Circle
+Deity/dp4pv/x64x70 | Certain Scripting and Testing ig
+
+Contributors
+iPigTw | Typo Fixer, Fixed Key System!!
+pushByAccident | Fixing Executor Lists
+ImFloriz | Method Fixing
+
 Luna Interface Suite
-Credits: Luna UI Owner, zkayreal
+by Nebula Softworks
+
 ]]
 
+local Release = "Luna UI Library v2.2.0 | Release 10.0"
+--[[
+LUNA API QUICK GUIDE (for scripts and AI coding assistants)
 
+Window:
+  local Window = Luna:CreateWindow({Name="Hub", Subtitle="", LogoID="6031097225",
+      LoadingEnabled=true, CreditsPopup=true, SkipCredits=false,
+      LunaV2Enabled=false, starlogo=false, NewUI=false, BlurSize=0})
+  local Tab = Window:CreateTab({Name="Main", Icon="home", ImageSource="Material", ShowTitle=true})
+  local Home = Window:CreateHomeTab({ ... })
+  local Section = Tab:CreateSection("General")
 
-local Release = "Luna UI Library v2.2.0 | Release 10.1"
--- Public API is exposed through the Luna table and returned Window object.
+Elements:
+  Tab:CreateButton({Name="Run", Description="", Confirm=false, ConfirmTitle="Confirm Action",
+      ConfirmText="Are you sure?", Cooldown=0, LoadingText="Working...", Enabled=true,
+      Callback=function() end})
+  -- Button object methods: :Set({...}), :SetEnabled(bool), :SetVisible(bool), :SetText(string), :Destroy()
+  Section:CreateToggle({Name="Enabled", CurrentValue=false, Callback=function(value) end}, "EnabledFlag")
+  Section:CreateSlider({Name="Amount", Range={0,100}, Increment=1, CurrentValue=50, Callback=function(value) end}, "AmountFlag")
+  Section:CreateInput({Name="Text", PlaceholderText="...", Callback=function(value) end}, "TextFlag")
+  Section:CreateDropdown({Name="Mode", Options={"A","B"}, CurrentOption={"A"}, MultipleOptions=false, Callback=function(value) end}, "ModeFlag")
+  Section:CreateColorPicker({Name="Accent", Color=Color3.fromRGB(117,164,206), Callback=function(color) end}, "ColorFlag")
+  Section:CreateLabel({Text="Info", Style=1})
+  Section:CreateParagraph({Title="Title", Text="Body"})
+  Section:CreateDivider()
+  Section:CreateBind({Name="Toggle UI", CurrentBind="K", Callback=function(key) end}, "BindFlag")
+
+Themes:
+  The library starts in Legacy mode with the original Nightlight (Neo) accent gradient.
+  Legacy presets never recolor the full interface. Current themes are optional full-UI
+  palettes. All theme controls are placed at the bottom of the built-in Settings tab.
+  Luna:SetTheme("Midnight")                 -- Current theme; full interface palette
+  Luna:SetLegacyTheme("Nightlight (Neo)")   -- Legacy accent gradient only
+  Luna:SetThemeMode("Current")              -- restore last Current theme
+  Luna:SetThemeMode("Legacy")               -- use selected Legacy gradient
+  Luna:SetGradientTheme(color1, color2, color3)
+
+Settings / layout:
+  Luna:SetUIScale(1.0)                       -- accepts 0.75 through 1.35
+  Luna:SetCornerRadius(10)                   -- accepts 0 through 24 pixels
+  Luna:SetBlurSize(8)                        -- accepts 0 through 24; 0 disables blur
+  Luna:SetLunaV2Enabled(true/false)           -- optional game-info bar
+  Luna:SetNewUIEnabled(true/false)            -- horizontal top tab navigation
+  starlogo=true opts into the custom GitHub logo; default is false.
+
+Popups:
+  local popup = Luna:CreatePopUp({Title="Confirm", Subtitle="Optional",
+      Body="Message", Footer="Optional footer", CloseOnOutside=false,
+      Buttons={{Name="Confirm", Callback=function(p) p:Close() end},
+               {Name="Cancel", Action="Close"}}})
+  Maximum four buttons. Popup object supports :Close() and :Destroy().
+  Luna:Notification({Title="Saved", Content="Done", Icon="check", Duration=3})
+
+Configs:
+  Luna:SaveConfig("profile")
+  Luna:LoadConfig("profile")
+  Luna:RefreshConfigList()
+
+Notes: use callbacks for actions; do not assume executor-only filesystem/network APIs
+exist in Roblox Studio. Validate optional methods and wrap environment-specific calls
+in pcall. This guide describes the library API and does not promise executor compatibility.
+]]
+
 
 -- Optional usage: Luna:CreateWindow({LunaV2Enabled = true, starlogo = true, NewUI = false})
 
@@ -17,7 +117,7 @@ local Luna = {
 }
 
 
--- Luna 2.2.0: Legacy-first themes, layout stability safeguards, managed blur, and reusable popups.
+-- Luna 2.1.9: layout/offset fixes, managed blur, reusable popups, NewUI navigation, and theme-state restoration.
 local ThemePalettes = {
     -- Default restores Luna’s original blue/teal/pink visual identity.
     Default  = {Background = Color3.fromRGB(24, 26, 35), Surface = Color3.fromRGB(35, 38, 49), Primary = Color3.fromRGB(117, 164, 206), Text = Color3.fromRGB(245, 247, 255), Muted = Color3.fromRGB(150, 158, 176)},
@@ -62,32 +162,33 @@ function Luna:GetThemeNames()
     return names
 end
 
--- Clock synchronization is opt-in. Supply an authorized time provider with
--- Luna.Clock:SetFetcher(callback); without one, the library uses local device time.
-local TimeApi = {Synced = false, Epoch = 0, LastSync = 0, SyncInterval = 300, Fetcher = nil}
-local function parseClock(value)
-    if type(value) == "number" then
-        if value >= 0 and value < 86400 then return math.floor(value) end
-        return nil
-    end
-    if type(value) ~= "string" then return nil end
-    local h, m, sec = value:match("^(%d%d):(%d%d):(%d%d)$")
+local TimeApi = {Synced = false, Epoch = 0, LastSync = 0, SyncInterval = 300}
+local function parseClock(html)
+    if type(html) ~= "string" then return nil end
+    local value = html:match('<time[^>]-id=["\']clock["\'][^>]*>(%d%d:%d%d:%d%d)</time>')
+        or html:match('id=["\']clock["\'][^>]*>(%d%d:%d%d:%d%d)')
+    if not value then return nil end
+    local h, m, sec = value:match('^(%d%d):(%d%d):(%d%d)$')
     h, m, sec = tonumber(h), tonumber(m), tonumber(sec)
     if not h or h > 23 or m > 59 or sec > 59 then return nil end
     return h * 3600 + m * 60 + sec
 end
 function TimeApi:GetTime()
+    local total
     if self.Synced then
-        local total = (self.Epoch + math.floor(os.clock() - self.LastSync)) % 86400
-        return string.format("%02d:%02d:%02d", math.floor(total / 3600), math.floor(total / 60) % 60, total % 60)
+        total = (self.Epoch + math.floor(os.clock() - self.LastSync)) % 86400
+    else
+        local ok, value = pcall(os.date, "%H:%M:%S")
+        return ok and value or "00:00:00"
     end
-    local ok, value = pcall(os.date, "%H:%M:%S")
-    return ok and value or "00:00:00"
+    return string.format("%02d:%02d:%02d", math.floor(total / 3600), math.floor(total / 60) % 60, total % 60)
 end
 function TimeApi:SyncOnce()
-    if type(self.Fetcher) ~= "function" then return false end
-    local ok, value = pcall(self.Fetcher)
-    local seconds = ok and parseClock(value) or nil
+    local ok, html = pcall(function()
+        if game.HttpGet then return game:HttpGet("https://time.is/") end
+        return nil
+    end)
+    local seconds = ok and parseClock(html) or nil
     if seconds then
         self.Epoch, self.LastSync, self.Synced = seconds, os.clock(), true
         return true
@@ -95,35 +196,21 @@ function TimeApi:SyncOnce()
     return false
 end
 function TimeApi:StartSync()
-    if self._syncStarted or type(self.Fetcher) ~= "function" then return end
+    if self._syncStarted then return end
     self._syncStarted = true
     task.spawn(function()
-        while self._syncStarted do
+        while true do
             self:SyncOnce()
-            task.wait(math.max(30, tonumber(self.SyncInterval) or 300))
+            task.wait(self.SyncInterval)
         end
     end)
 end
-function TimeApi:SetFetcher(fetcher)
-    if fetcher ~= nil and type(fetcher) ~= "function" then
-        return false, "Fetcher must be a function or nil"
-    end
-    self.Fetcher = fetcher
-    self.Synced = false
-    self._syncStarted = false
-    if fetcher then
-        self:SyncOnce()
-        self:StartSync()
-    end
-    return true
-end
 function TimeApi:Resync()
     self.Synced = false
-    if type(self.Fetcher) == "function" then
-        task.spawn(function() self:SyncOnce() end)
-    end
+    task.spawn(function() self:SyncOnce() end)
 end
 Luna.Clock = TimeApi
+TimeApi:StartSync()
 
 local function getThemeGradient(palette)
     local primary = palette.Primary
@@ -374,6 +461,7 @@ if RunService:IsStudio() then
 	isStudio = true
 end
 
+-- Credits To Latte Softworks And qweery for Lucide And Material Icons Respectively.
 local IconModule = {
 	Lucide = nil,
 	Material = {
@@ -1872,6 +1960,7 @@ local function GetIcon(icon, source)
 	if source == "Custom" then
 		return "rbxassetid://" .. icon
 	elseif source == "Lucide" then
+		-- full credit to latte softworks :)
 		local iconData = not isStudio and game:HttpGet("https://raw.githubusercontent.com/latte-soft/lucide-roblox/refs/heads/master/lib/Icons.luau")
 		local icons = isStudio and IconModule.Lucide or loadstring(iconData)()
 		if not isStudio then
@@ -2811,14 +2900,21 @@ local function Unhide(Window, currentTab)
 end
 
 local MainSize
-local MinSize 
-if Camera.ViewportSize.X > 774 and Camera.ViewportSize.Y > 503 then
-	MainSize = UDim2.fromOffset(675, 424)
-	MinSize = UDim2.fromOffset(500, 42)
-else
-	MainSize = UDim2.fromOffset(Camera.ViewportSize.X - 100, Camera.ViewportSize.Y - 100)
-	MinSize = UDim2.fromOffset(Camera.ViewportSize.X - 275, 42)
+local MinSize
+local function calculateWindowSizes()
+    local viewport = Camera.ViewportSize
+    local width = math.clamp(viewport.X - 32, 280, 675)
+    local height = math.clamp(viewport.Y - 48, 260, 424)
+    if viewport.X > 774 and viewport.Y > 503 then
+        width, height = 675, 424
+    end
+    local minWidth = math.clamp(width - 175, 220, 500)
+    return UDim2.fromOffset(width, height), UDim2.fromOffset(minWidth, 42)
 end
+MainSize, MinSize = calculateWindowSizes()
+Camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+    MainSize, MinSize = calculateWindowSizes()
+end)
 
 -- Saved position for minimize/restore behaviour
 local _savedWindowPosition = nil
@@ -2883,13 +2979,13 @@ function Luna:CreateWindow(WindowSettings)
 		LogoID = "6031097225",
 		LoadingEnabled = true,
 		LoadingTitle = "Luna Interface Suite",
-		LoadingSubtitle = "",
+		LoadingSubtitle = "by Nebula Softworks",
 		HideTabNames = false,
         CreditsPopup = true,
         SkipCredits = false,
-        CreditsText = "Luna UI Owner, zkayreal",
+        CreditsText = "zkayreal — credited for parts of the Luna interface.",
         Theme = "Default",
-        DeveloperCredit = "",
+        DeveloperCredit = "@trustmyfunds (Updated Features)",
         -- Luna V2 is optional and disabled unless explicitly requested.
         LunaV2Enabled = false,
         NewUI = false,
@@ -2996,18 +3092,43 @@ function Luna:CreateWindow(WindowSettings)
 
 	LunaUI.Enabled = true
 
-    -- Credits use the shared CreatePopUp API so every modal shares one design system.
-    if WindowSettings.CreditsPopup and not WindowSettings.SkipCredits then
+    -- Keep the loading screen visible while each startup notice is acknowledged.
+    local function showStartupNotice(settings)
+        local acknowledged = Instance.new("BindableEvent")
         Luna:CreatePopUp({
-            Title = "Luna Interface Suite",
-            Subtitle = Release .. " • Update credits",
+            Title = settings.Title,
+            Subtitle = settings.Subtitle or Release,
             LogoID = WindowSettings.LogoID,
-            Body = "<b>Credits</b>\nLuna UI Owner\nzkayreal",
-            Footer = "Thank you for using Luna.",
+            Body = settings.Body,
+            Footer = settings.Footer or "",
             CloseOnOutside = false,
-            Buttons = {
-                {Name = "Continue", Action = "Close"}
-            }
+            Buttons = {{
+                Name = settings.ButtonText or "OK",
+                Callback = function(activePopup)
+                    activePopup:Close()
+                    acknowledged:Fire()
+                end
+            }}
+        })
+        acknowledged.Event:Wait()
+        acknowledged:Destroy()
+    end
+
+    if WindowSettings.CreditsPopup and not WindowSettings.SkipCredits then
+        showStartupNotice({
+            Title = "Luna Interface Credits",
+            Subtitle = Release,
+            Body = "<b>Interface credits</b>\n" .. tostring(WindowSettings.CreditsText or "zkayreal — credited for parts of the Luna interface."),
+            Footer = "Please review the official rework information next.",
+            ButtonText = "Continue"
+        })
+
+        showStartupNotice({
+            Title = "Official Luna Rework",
+            Subtitle = "Website and social links",
+            Body = "The rework of Luna has one official website:\n<b>https://reworkluna.netlify.app/</b>\n\n<b>Socials</b>\nstrata.run/luna\nr; lyth.uk",
+            Footer = "Only use the official website listed above.",
+            ButtonText = "OK"
         })
     end
 
@@ -3062,7 +3183,7 @@ function Luna:CreateWindow(WindowSettings)
 			
 			Btn.Interact.MouseButton1Click:Connect(function()
 				if typesys == "Discord" then
-					setclipboard(tostring("https://discord.gg/"..KeySettings.SecondAction.Parameter))
+					setclipboard(tostring("https://discord.gg/"..KeySettings.SecondAction.Parameter)) -- Hunter if you see this I added copy also was too lazy to send u msg
 					if request then
 						request({
 							Url = 'http://127.0.0.1:6463/rpc?v=1',
@@ -3207,6 +3328,12 @@ function Luna:CreateWindow(WindowSettings)
 
 		local HomeTabButton = Navigation.Tabs.Home
 		HomeTabButton.Visible = true
+        local homeCompactWidth, homeExpandedWidth = 48, 148
+        local homeTabTweenInfo = TweenInfo.new(0.28, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+        if Luna.NewUIEnabled ~= true and not WindowSettings.HideTabNames then
+            HomeTabButton.ClipsDescendants = true
+            HomeTabButton.Size = UDim2.new(0, homeExpandedWidth, HomeTabButton.Size.Y.Scale, HomeTabButton.Size.Y.Offset)
+        end
 		if HomeTabSettings.Icon == 2 then
 			HomeTabButton.ImageLabel.Image = GetIcon("dashboard", "Material")
 		end
@@ -3215,6 +3342,21 @@ function Luna:CreateWindow(WindowSettings)
 		HomeTabPage.Visible = true
 
 		function HomeTab:Activate()
+            if Luna.NewUIEnabled ~= true and not WindowSettings.HideTabNames then
+                for _, otherButton in ipairs(Navigation.Tabs:GetChildren()) do
+                    if otherButton:IsA("Frame") and otherButton.Name ~= "InActive Template" then
+                        local selected = otherButton == HomeTabButton
+                        local targetWidth = selected and homeExpandedWidth or homeCompactWidth
+                        TweenService:Create(otherButton, homeTabTweenInfo, {
+                            Size = UDim2.new(0, targetWidth, otherButton.Size.Y.Scale, otherButton.Size.Y.Offset)
+                        }):Play()
+                        local label = otherButton:FindFirstChild("TextLabel")
+                        if label then
+                            TweenService:Create(label, homeTabTweenInfo, {TextTransparency = selected and 0 or 1}):Play()
+                        end
+                    end
+                end
+            end
 			tween(HomeTabButton.ImageLabel, {ImageColor3 = Color3.fromRGB(255,255,255)})
 			tween(HomeTabButton, {BackgroundTransparency = 0})
 			tween(HomeTabButton.UIStroke, {Transparency = 0.41})
@@ -3271,9 +3413,10 @@ function Luna:CreateWindow(WindowSettings)
 			end
 		end
 
+		-- Stolen From Sirius Stuff Begins Here
 
 		HomeTabPage.detailsholder.dashboard.Discord.Interact.MouseButton1Click:Connect(function()
-			setclipboard(tostring("https://discord.gg/"..HomeTabSettings.DiscordInvite))
+			setclipboard(tostring("https://discord.gg/"..HomeTabSettings.DiscordInvite)) -- Hunter if you see this I added copy also was too lazy to send u msg
 			if request then
 				request({
 					Url = 'http://127.0.0.1:6463/rpc?v=1',
@@ -3372,6 +3515,7 @@ function Luna:CreateWindow(WindowSettings)
 			end
 		end)()
 
+		-- Stolen From Sirius Stuff ends here
 
 	end
 
@@ -3401,8 +3545,14 @@ function Luna:CreateWindow(WindowSettings)
 		TabButton.ImageLabel.Image = GetIcon(TabSettings.Icon, TabSettings.ImageSource)
 
         TabButton.Visible = true
+        local compactTabWidth, expandedTabWidth = 48, 148
+        local tabAnimationInfo = TweenInfo.new(0.28, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
         if Luna.NewUIEnabled == true then
             TabButton.Size = UDim2.new(0, 104, 1, -6)
+        elseif not WindowSettings.HideTabNames then
+            TabButton.ClipsDescendants = true
+            TabButton.Size = UDim2.new(0, compactTabWidth, TabButton.Size.Y.Scale, TabButton.Size.Y.Offset)
+            TabButton.TextLabel.TextTransparency = 1
         end
 
 		local TabPage = Elements.Template:Clone()
@@ -3427,6 +3577,22 @@ function Luna:CreateWindow(WindowSettings)
 		TabPage.Parent = Elements
 
 		function Tab:Activate()
+            if Luna.NewUIEnabled ~= true and not WindowSettings.HideTabNames then
+                for _, otherButton in ipairs(Navigation.Tabs:GetChildren()) do
+                    if otherButton:IsA("Frame") and otherButton.Name ~= "InActive Template" then
+                        local selected = otherButton == TabButton
+                        local targetWidth = selected and expandedTabWidth or compactTabWidth
+                        TweenService:Create(otherButton, tabAnimationInfo, {
+                            Size = UDim2.new(0, targetWidth, otherButton.Size.Y.Scale, otherButton.Size.Y.Offset)
+                        }):Play()
+                        local label = otherButton:FindFirstChild("TextLabel")
+                        if label then
+                            TweenService:Create(label, tabAnimationInfo, {TextTransparency = selected and 0 or 1}):Play()
+                        end
+                    end
+                end
+            end
+
 			tween(TabButton.ImageLabel, {ImageColor3 = Color3.fromRGB(255,255,255)})
 			tween(TabButton, {BackgroundTransparency = 0})
 			tween(TabButton.UIStroke, {Transparency = 0.41})
@@ -4742,6 +4908,7 @@ function Luna:CreateWindow(WindowSettings)
 					end
 				end
 
+				-- fixed by justhey
 				Dropdown.Selected:GetPropertyChangedSignal("Text"):Connect(function()
 					local text = Dropdown.Selected.Text:lower()
 					for _, Item in ipairs(Dropdown.List:GetChildren()) do
@@ -5142,7 +5309,7 @@ function Luna:CreateWindow(WindowSettings)
 			end
 
 			-- Color Picker
-			function Section:CreateColorPicker(ColorPickerSettings, Flag)
+			function Section:CreateColorPicker(ColorPickerSettings, Flag) -- by Rayfield/Throit
 				TabPage.Position = UDim2.new(0,0,0,28)
 				local ColorPickerV = {IgnoreClass = false, Class = "Colorpicker", Settings = ColorPickerSettings}
 
@@ -6653,6 +6820,7 @@ function Luna:CreateWindow(WindowSettings)
 				end
 			end
 
+			-- fixed by justhey
 			Dropdown.Selected:GetPropertyChangedSignal("Text"):Connect(function()
 				local text = Dropdown.Selected.Text:lower()
 				for _, Item in ipairs(Dropdown.List:GetChildren()) do
@@ -7053,7 +7221,7 @@ function Luna:CreateWindow(WindowSettings)
 		end
 
 		-- Color Picker
-		function Tab:CreateColorPicker(ColorPickerSettings, Flag)
+		function Tab:CreateColorPicker(ColorPickerSettings, Flag) -- by Rayfield/Throit
 			local ColorPickerV = {IgnoreClass = false, Class = "Colorpicker", Settings = ColorPickerSettings}
 
 			ColorPickerSettings = Kwargify({
@@ -7608,8 +7776,8 @@ function Luna:CreateWindow(WindowSettings)
 
             Tab:CreateSection("Optional Interface Layout")
             Tab:CreateParagraph({
-                Title = "Luna V2 • Beta paused",
-                Text = "The V2 layout is temporarily disabled while its layout is rebuilt. It will not move navigation, content, or scroll areas. The GitHub watermark is unavailable while this beta is paused."
+                Title = "Luna V2 • Optional",
+                Text = "Luna V2 adds a compact game-information bar below the title. Enabling or disabling it reloads the interface layout and may temporarily interrupt some features. The GitHub watermark is separate and is disabled by default."
             })
             local suppressV2Callback = false
             local v2Toggle
@@ -7649,8 +7817,8 @@ function Luna:CreateWindow(WindowSettings)
                 })
             end
             v2Toggle = Tab:CreateToggle({
-                Name = "Luna V2 Layout (Paused)",
-                Description = "Temporarily unavailable while the layout is rebuilt.",
+                Name = "Enable Luna V2 Layout",
+                Description = "Adds the game information bar. Off by default.",
                 CurrentValue = WindowSettings.LunaV2Enabled == true,
                 Callback = handleV2Toggle
             })
@@ -7670,8 +7838,8 @@ function Luna:CreateWindow(WindowSettings)
 
             Tab:CreateSection("Navigation Layout")
             Tab:CreateParagraph({
-                Title = "NewUI • Beta paused",
-                Text = "The horizontal navigation experiment is temporarily disabled because it displaced tabs and scroll content. Existing navigation and content positions are preserved."
+                Title = "NewUI • Experimental",
+                Text = "Moves tab buttons into a horizontal row across the top of the window. Changing this layout requires a library restart and may temporarily interrupt active controls."
             })
             local newUISuppress = false
             local newUIToggle
@@ -7704,8 +7872,8 @@ function Luna:CreateWindow(WindowSettings)
                 })
             end
             newUIToggle = Tab:CreateToggle({
-                Name = "NewUI Top Tabs (Paused)",
-                Description = "Temporarily unavailable while navigation is redesigned.",
+                Name = "Enable NewUI (Top Tabs)",
+                Description = "Moves tab buttons to the top. Restart required.",
                 CurrentValue = WindowSettings.NewUI == true,
                 Callback = handleNewUIToggle
             })
@@ -8119,12 +8287,100 @@ function Luna:CreateWindow(WindowSettings)
     end
     function Luna:SetNewUIEnabled(enabled)
         enabled = enabled == true
-        if not enabled then
-            self.NewUIEnabled = false
-            return true
+        if enabled == (self.NewUIEnabled == true) then return true end
+        if not Navigation or not Elements or not Elements.Parent then return false, "Navigation layout is not ready" end
+        if enabled then
+            local tabsLayout = Navigation.Tabs:FindFirstChildOfClass("UIListLayout") or Navigation.Tabs:FindFirstChildOfClass("UIGridLayout")
+            local savedTabSizes = {}
+            for _, tabButton in ipairs(Navigation.Tabs:GetChildren()) do
+                if tabButton:IsA("GuiObject") and tabButton.Name ~= "InActive Template" then
+                    savedTabSizes[tabButton] = tabButton.Size
+                end
+            end
+            newUILayoutSnapshot = {
+                TabSizes = savedTabSizes,
+                NavigationPosition = Navigation.Position,
+                NavigationSize = Navigation.Size,
+                ContentPosition = Elements.Parent.Position,
+                ContentSize = Elements.Parent.Size,
+                TabsPosition = Navigation.Tabs.Position,
+                TabsSize = Navigation.Tabs.Size,
+                TabsLayout = tabsLayout and {ClassName = tabsLayout.ClassName, FillDirection = tabsLayout.FillDirection, HorizontalAlignment = tabsLayout.HorizontalAlignment, VerticalAlignment = tabsLayout.VerticalAlignment, Padding = tabsLayout.Padding, CellSize = tabsLayout:IsA("UIGridLayout") and tabsLayout.CellSize or nil, CellPadding = tabsLayout:IsA("UIGridLayout") and tabsLayout.CellPadding or nil, FillDirectionMaxCells = tabsLayout:IsA("UIGridLayout") and tabsLayout.FillDirectionMaxCells or nil},
+                PlayerVisible = Navigation:FindFirstChild("Player") and Navigation.Player.Visible
+            }
+            local title = Main:FindFirstChild("Title")
+            local top = title and (title.Position.Y.Offset + title.AbsoluteSize.Y + 8) or 56
+            if self._lunaV2Bar and self._lunaV2Bar.Parent then top = top + 28 end
+            Navigation.Position = UDim2.new(0, 8, 0, top)
+            Navigation.Size = UDim2.new(1, -16, 0, 48)
+            Navigation.Tabs.Position = UDim2.new(0, 0, 0, 0)
+            Navigation.Tabs.Size = UDim2.new(1, 0, 1, 0)
+            if tabsLayout then
+                tabsLayout.FillDirection = Enum.FillDirection.Horizontal
+                tabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+                tabsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+                tabsLayout.Padding = UDim.new(0, 6)
+                if tabsLayout:IsA("UIGridLayout") then
+                    tabsLayout.CellSize = UDim2.new(0, 104, 1, -6)
+                    tabsLayout.CellPadding = UDim2.new(0, 6, 0, 0)
+                    tabsLayout.FillDirectionMaxCells = math.max(1, #Navigation.Tabs:GetChildren() - 1)
+                end
+            end
+            for _, tabButton in ipairs(Navigation.Tabs:GetChildren()) do
+                if tabButton:IsA("GuiObject") and tabButton.Name ~= "InActive Template" then
+                    tabButton.Size = UDim2.new(0, 104, 1, -6)
+                end
+            end
+            local playerPanel = Navigation:FindFirstChild("Player")
+            if playerPanel then playerPanel.Visible = false end
+            Elements.Parent.Position = UDim2.new(Elements.Parent.Position.X.Scale, Elements.Parent.Position.X.Offset, 0, top + 54)
+            Elements.Parent.Size = UDim2.new(Elements.Parent.Size.X.Scale, Elements.Parent.Size.X.Offset, 1, -(top + 62))
+        else
+            local saved = newUILayoutSnapshot
+            if saved then
+                Navigation.Position = saved.NavigationPosition
+                Navigation.Size = saved.NavigationSize
+                Elements.Parent.Position = saved.ContentPosition
+                Elements.Parent.Size = saved.ContentSize
+                Navigation.Tabs.Position = saved.TabsPosition
+                Navigation.Tabs.Size = saved.TabsSize
+                local tabsLayout = Navigation.Tabs:FindFirstChildOfClass("UIListLayout") or Navigation.Tabs:FindFirstChildOfClass("UIGridLayout")
+                if tabsLayout and saved.TabsLayout then
+                    tabsLayout.FillDirection = saved.TabsLayout.FillDirection
+                    tabsLayout.HorizontalAlignment = saved.TabsLayout.HorizontalAlignment
+                    tabsLayout.VerticalAlignment = saved.TabsLayout.VerticalAlignment
+                    tabsLayout.Padding = saved.TabsLayout.Padding
+                    if tabsLayout:IsA("UIGridLayout") then
+                        if saved.TabsLayout.CellSize then tabsLayout.CellSize = saved.TabsLayout.CellSize end
+                        if saved.TabsLayout.CellPadding then tabsLayout.CellPadding = saved.TabsLayout.CellPadding end
+                        if saved.TabsLayout.FillDirectionMaxCells then tabsLayout.FillDirectionMaxCells = saved.TabsLayout.FillDirectionMaxCells end
+                    end
+                end
+                for tabButton, oldSize in pairs(saved.TabSizes or {}) do
+                    if tabButton and tabButton.Parent then tabButton.Size = oldSize end
+                end
+                local playerPanel = Navigation:FindFirstChild("Player")
+                if playerPanel and saved.PlayerVisible ~= nil then playerPanel.Visible = saved.PlayerVisible end
+            end
+            newUILayoutSnapshot = nil
         end
-        self.NewUIEnabled = false
-        return false, "NewUI beta is paused while its navigation layout is redesigned. Existing tabs and scroll areas were left unchanged."
+        self.NewUIEnabled = enabled
+        -- If NewUI changes while V2 is active, refresh V2's restore snapshot so
+        -- disabling V2 returns to the latest NewUI state rather than stale offsets.
+        if self._lunaV2Bar and self._lunaV2Bar.Parent and lunaV2OriginalLayout then
+            local navState = lunaV2OriginalLayout[Navigation]
+            if navState then
+                navState.Position = shiftY(Navigation.Position, -28)
+                navState.Size = Navigation.Size
+            end
+            local contentState = lunaV2OriginalLayout[Elements.Parent]
+            if contentState then
+                contentState.Position = shiftY(Elements.Parent.Position, -28)
+                contentState.Size = UDim2.new(Elements.Parent.Size.X.Scale, Elements.Parent.Size.X.Offset,
+                    Elements.Parent.Size.Y.Scale, Elements.Parent.Size.Y.Offset + 28)
+            end
+        end
+        return true
     end
 
     local function getCustomAsset(path)
@@ -8200,14 +8456,121 @@ function Luna:CreateWindow(WindowSettings)
 
     function Luna:SetLunaV2Enabled(enabled)
         enabled = enabled == true
+        if enabled == self.LunaV2Enabled and ((enabled and self._lunaV2Bar and self._lunaV2Bar.Parent) or not enabled) then
+            return true
+        end
         if not enabled then
             if self._lunaV2Bar then pcall(function() self._lunaV2Bar:Destroy() end) end
             self._lunaV2Bar = nil
+            for object, original in pairs(lunaV2OriginalLayout or {}) do
+                if object and object.Parent then
+                    object.Position = original.Position
+                    object.Size = original.Size
+                end
+            end
+            lunaV2OriginalLayout = nil
             self.LunaV2Enabled = false
             return true
         end
-        self.LunaV2Enabled = false
-        return false, "Luna V2 beta is paused for a layout rebuild. Navigation, content, and scrolling positions are not modified."
+
+        local titleBar = Main:FindFirstChild("Title")
+        if not titleBar then return false, "Unable to find Luna title bar" end
+        local barHeight = 28
+        lunaV2OriginalLayout = {}
+        local function saveAndShift(object, shrink)
+            if object and object:IsA("GuiObject") then
+                lunaV2OriginalLayout[object] = {Position = object.Position, Size = object.Size}
+                object.Position = shiftY(object.Position, barHeight)
+                if shrink then object.Size = reduceHeight(object.Size, barHeight) end
+            end
+        end
+        saveAndShift(Main:FindFirstChild("Line"), false)
+        saveAndShift(Navigation, true)
+        saveAndShift(Elements.Parent, true)
+
+        local topbar = Instance.new("Frame")
+        topbar.Name = "LunaV2Topbar"
+        topbar.BorderSizePixel = 0
+        topbar.BackgroundColor3 = ThemePalettes.Default.Surface
+        topbar.BackgroundTransparency = 0.08
+        topbar.Position = UDim2.new(0, 8, 0, titleBar.Position.Y.Offset + titleBar.AbsoluteSize.Y + 1)
+        topbar.Size = UDim2.new(1, -16, 0, barHeight - 3)
+        topbar.ZIndex = 20
+        topbar.Parent = Main
+        local topCorner = Instance.new("UICorner")
+        topCorner.CornerRadius = UDim.new(0, 7)
+        topCorner.Parent = topbar
+
+        local watermark = Instance.new("ImageLabel")
+        watermark.Name = "LunaHubWatermark"
+        watermark.BackgroundTransparency = 1
+        watermark.Size = UDim2.fromOffset(19, 19)
+        watermark.Position = UDim2.new(1, -7, 0.5, 0)
+        watermark.AnchorPoint = Vector2.new(1, 0.5)
+        watermark.ScaleType = Enum.ScaleType.Fit
+        watermark.ImageColor3 = Color3.new(1, 1, 1)
+        watermark.ImageTransparency = 0
+        watermark.ZIndex = 21
+        local watermarkSource = nil
+        if WindowSettings.starlogo == true then
+            watermarkSource = resolveV2Image(WindowSettings.WatermarkImage, "HubWatermark.png")
+        end
+        watermark.Image = watermarkSource or ""
+        watermark.Visible = watermarkSource ~= nil
+        watermark.Parent = topbar
+
+        local gameName = tostring(game.Name or "Unknown")
+        pcall(function()
+            local info = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+            if info and info.Name and info.Name ~= "" then gameName = info.Name end
+        end)
+        local gameLabel = Instance.new("TextLabel")
+        gameLabel.Name = "LunaCurrentGame"
+        gameLabel.BackgroundTransparency = 1
+        gameLabel.Position = UDim2.new(0, 33, 0, 0)
+        gameLabel.Size = UDim2.new(1, -68, 1, 0)
+        gameLabel.Font = Enum.Font.GothamMedium
+        gameLabel.Text = "Currently running: " .. gameName
+        gameLabel.TextColor3 = ThemePalettes.Default.Text
+        gameLabel.TextSize = 11
+        gameLabel.TextXAlignment = Enum.TextXAlignment.Left
+        gameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+        gameLabel.ZIndex = 21
+        gameLabel.Parent = topbar
+
+        local gameThumbnail = Instance.new("ImageLabel")
+        gameThumbnail.Name = "LunaGameThumbnail"
+        gameThumbnail.BackgroundTransparency = 1
+        gameThumbnail.Size = UDim2.fromOffset(20, 20)
+        gameThumbnail.Position = UDim2.new(0, 7, 0.5, 0)
+        gameThumbnail.AnchorPoint = Vector2.new(0, 0.5)
+        gameThumbnail.ScaleType = Enum.ScaleType.Fit
+        local thumbnailSource = resolveV2Image(WindowSettings.GameIcon, "GameThumbnail.png")
+        if not thumbnailSource then
+            local universeId = tonumber(game.GameId) or 0
+            if universeId > 0 then
+                thumbnailSource = "rbxthumb://type=GameIcon&id=" .. tostring(universeId) .. "&w=150&h=150"
+            else
+                thumbnailSource = "rbxthumb://type=GameThumbnail&id=" .. tostring(game.PlaceId) .. "&w=150&h=150"
+            end
+        end
+        gameThumbnail.Image = thumbnailSource
+        gameThumbnail.ImageTransparency = 0
+        gameThumbnail.ZIndex = 21
+        gameThumbnail.Parent = topbar
+        local thumbCorner = Instance.new("UICorner")
+        thumbCorner.CornerRadius = UDim.new(0, 5)
+        thumbCorner.Parent = gameThumbnail
+
+        self._lunaV2Bar = topbar
+        self.LunaV2Enabled = true
+
+        task.spawn(function()
+            pcall(function()
+                game:GetService("ContentProvider"):PreloadAsync({watermark, gameThumbnail})
+            end)
+        end)
+        return true
     end
 
     Luna._themeRoot = LunaUI
@@ -8226,6 +8589,9 @@ function Luna:CreateWindow(WindowSettings)
     })
     Luna._baseThemeSnapshot = captureBaseTheme(Main)
     Luna:SetUIScale(1)
+    if WindowSettings.Theme and ThemePalettes[WindowSettings.Theme] and WindowSettings.Theme ~= "Default" then
+        Luna:SetTheme(WindowSettings.Theme)
+    end
     if Luna._themeAddedConnection then Luna._themeAddedConnection:Disconnect() end
     Luna._themeAddedConnection = LunaUI.DescendantAdded:Connect(function(object)
         -- Snapshot original values synchronously, before any deferred full-theme pass.
@@ -8250,7 +8616,10 @@ function Luna:CreateWindow(WindowSettings)
     Luna.BlurSize = math.clamp(tonumber(WindowSettings.BlurSize) or 0, 0, 24)
     Luna:SetBlurSize(Luna.BlurSize)
     Luna.NewUIEnabled = false
-    WindowSettings.NewUI = false
+    if WindowSettings.NewUI == true then
+        local newUiOk, newUiError = Luna:SetNewUIEnabled(true)
+        if not newUiOk then warn("[Luna] NewUI initialization failed: " .. tostring(newUiError)) end
+    end
     if Luna.DeviceProfile.Device == "Mobile" then
         pcall(function()
             Main.Size = UDim2.new(0.94, 0, 0.82, 0)
@@ -8279,8 +8648,12 @@ function Luna:CreateWindow(WindowSettings)
     FirstTab = true
 
     -- Luna V2 is optional and only initializes when explicitly requested.
-    WindowSettings.LunaV2Enabled = false
-    Luna.LunaV2Enabled = false
+    if WindowSettings.LunaV2Enabled == true then
+        local v2Ok, v2Error = Luna:SetLunaV2Enabled(true)
+        if not v2Ok then
+            warn("[Luna] Optional V2 topbar could not initialize: " .. tostring(v2Error))
+        end
+    end
 
 	return Window
 end
@@ -8396,7 +8769,7 @@ end
 if isStudio then
 	-- local Window = Luna:CreateWindow({
 	-- 	Name = "Nebula Client - Luna Hub | Blade Ball",
-	-- 	Subtitle = "",
+	-- 	Subtitle = "by Nebula Softworks",
 	-- 	LogoID = "123795201100198",
 	-- 	LoadingEnabled = true,
 	-- 	LoadingTitle = "Nebula Client (Luna Hub)",
@@ -8423,7 +8796,7 @@ if isStudio then
 		LogoID = "6031097225",
 		LoadingEnabled = true,
 		LoadingTitle = "Luna Interface Suite",
-		LoadingSubtitle = "",
+		LoadingSubtitle = "by Nebula Softworks",
 		KeySystem = true,
 		KeySettings = {
 			Title = "Luna Example Key",
@@ -8439,7 +8812,7 @@ if isStudio then
 		Title = "Welcome to Luna",
 		Icon = "sparkle",
 		ImageSource = "Material",
-		Content = "Welcome to the Luna Interface Suite. This Is an Amazing Quality Freemium UI Library For Roblox Exploiting Made by Luna UI Owner and zkayreal. Luna was Created in hopes of improving the standard of UI Library designs by being the golden standard for it. Luna Has Amazing Features like a key system, notification and perfection in aesthetics and design. So, What Are You Waiting For? Start Using Luna Today at " .. website
+		Content = "Welcome to the Luna Interface Suite. This Is an Amazing Quality Freemium UI Library For Roblox Exploiting Made By Nebula Softworks. Luna was Created in hopes of improving the standard of UI Library designs by being the golden standard for it. Luna Has Amazing Features like a key system, notification and perfection in aesthetics and design. So, What Are You Waiting For? Start Using Luna Today at " .. website
 	})
 
 	local Tabs = {
@@ -8614,7 +8987,7 @@ end
         Title = "Welcome to Luna",
         Icon = "sparkle",
         ImageSource = "Material",
-        Content = "Welcome to the Luna Interface Suite. This Is an Amazing Quality Freemium UI Library For Roblox Exploiting Made by Luna UI Owner and zkayreal. Luna was Created in hopes of improving the standard of UI Library designs by being the golden standard for it. Luna Has Amazing Features like a key system, notification and perfection in aesthetics and design. So, What Are You Waiting For? Start Using Luna Today at " .. website
+        Content = "Welcome to the Luna Interface Suite. This Is an Amazing Quality Freemium UI Library For Roblox Exploiting Made By Nebula Softworks. Luna was Created in hopes of improving the standard of UI Library designs by being the golden standard for it. Luna Has Amazing Features like a key system, notification and perfection in aesthetics and design. So, What Are You Waiting For? Start Using Luna Today at " .. website
     })
     t1:CreateSection()
     local btn = t1:CreateButton({Callback = "", Description = "This Is A Description"})
@@ -8626,7 +8999,7 @@ end
     end})
     t2:CreateLabel({Style = 3})
     t1:CreateParagraph({Text = "Single String"})
-    t1:CreateParagraph({Text = "Welcome to the Luna Interface Suite. This Is an Amazing Quality Freemium UI Library For Roblox Exploiting Made by Luna UI Owner and zkayreal. Luna was Created in hopes of improving the standard of UI Library designs by being the golden standard for it. Luna Has Amazing Features like a key system, notification and perfection in aesthetics and design. So, What Are You Waiting For? Start Using Luna Today at " .. website})
+    t1:CreateParagraph({Text = "Welcome to the Luna Interface Suite. This Is an Amazing Quality Freemium UI Library For Roblox Exploiting Made By Nebula Softworks. Luna was Created in hopes of improving the standard of UI Library designs by being the golden standard for it. Luna Has Amazing Features like a key system, notification and perfection in aesthetics and design. So, What Are You Waiting For? Start Using Luna Today at " .. website})
     s = t2:CreateSlider({ Callback = function(v) print(v) end })	
     t1:CreateButton({ Callback = function()
         s:Set({Name = "new name", Callback = ""})
